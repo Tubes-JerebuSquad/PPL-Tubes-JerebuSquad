@@ -4,9 +4,11 @@ namespace App\Models;
 
 use App\Enums\StatusKegiatan;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'kawasan_id',
@@ -61,8 +63,36 @@ class KegiatanKonservasi extends Model
         return $this->belongsTo(Pengguna::class, 'direncanakan_oleh', 'pengguna_id');
     }
 
+    public function partisipasi(): HasMany
+    {
+        return $this->hasMany(Partisipasi::class, 'kegiatan_id', 'kegiatan_id');
+    }
+
+    public function scopeTerbuka(Builder $query): void
+    {
+        $query->where('status_kegiatan', StatusKegiatan::DITERBITKAN->value)
+            ->whereDate('tanggal_selesai', '>=', today());
+    }
+
     public function dapatDiubah(): bool
     {
         return $this->status_kegiatan->dapatDiubah();
+    }
+
+    public function jumlahPeserta(): int
+    {
+        return $this->peserta_terdaftar_count ?? $this->partisipasi()->terdaftar()->count();
+    }
+
+    public function penuh(): bool
+    {
+        return $this->kuota_peserta !== null && $this->jumlahPeserta() >= $this->kuota_peserta;
+    }
+
+    public function menerimaPendaftaran(): bool
+    {
+        return $this->status_kegiatan === StatusKegiatan::DITERBITKAN
+            && ! $this->tanggal_selesai->isBefore(today())
+            && ! $this->penuh();
     }
 }
