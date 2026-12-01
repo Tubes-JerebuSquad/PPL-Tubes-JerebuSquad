@@ -80,6 +80,12 @@
                 'pola' => null,
                 'ikon' => 'map',
             ],
+            [
+                'label' => 'Materi Edukasi',
+                'route' => 'pengawas.edukasi.index',
+                'pola' => 'pengawas.edukasi.*',
+                'ikon' => 'book',
+            ],
         ];
     } elseif ($role === 'petugas lapangan') {
         $menu = [
@@ -145,6 +151,12 @@
                 'route' => 'masyarakat.kegiatan.index',
                 'pola' => 'masyarakat.kegiatan.*',
                 'ikon' => 'users',
+            ],
+            [
+                'label' => 'Materi Edukasi',
+                'route' => 'edukasi.index',
+                'pola' => 'edukasi.*',
+                'ikon' => 'book',
             ],
         ];
     }
