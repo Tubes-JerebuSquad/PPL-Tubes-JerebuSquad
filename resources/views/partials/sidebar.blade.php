@@ -12,10 +12,16 @@
                 'ikon' => 'grid',
             ],
             [
-                'label' => 'Data Kawasan',
-                'route' => null,
-                'pola' => null,
+                'label' => 'Peta Interaktif',
+                'route' => 'peta.index',
+                'pola' => 'peta.*',
                 'ikon' => 'map',
+            ],
+            [
+                'label' => 'Data Kawasan',
+                'route' => 'admin.kawasan.index',
+                'pola' => 'admin.kawasan.*',
+                'ikon' => 'database',
             ],
             [
                 'label' => 'Sumber Data',
@@ -25,8 +31,8 @@
             ],
             [
                 'label' => 'Pengguna & Akses',
-                'route' => null,
-                'pola' => null,
+                'route' => 'admin.pengguna.index',
+                'pola' => 'admin.pengguna.*',
                 'ikon' => 'users',
             ],
             [
@@ -43,6 +49,18 @@
                 'route' => 'pengawas.dashboard',
                 'pola' => 'pengawas.dashboard*',
                 'ikon' => 'grid',
+            ],
+            [
+                'label' => 'Rencana Kegiatan',
+                'route' => 'pengawas.kegiatan.index',
+                'pola' => 'pengawas.kegiatan.*',
+                'ikon' => 'database',
+            ],
+            [
+                'label' => 'Peta Interaktif',
+                'route' => 'peta.index',
+                'pola' => 'peta.*',
+                'ikon' => 'map',
             ],
             [
                 'label' => 'Verifikasi Laporan',
@@ -62,6 +80,12 @@
                 'pola' => null,
                 'ikon' => 'map',
             ],
+            [
+                'label' => 'Materi Edukasi',
+                'route' => 'pengawas.edukasi.index',
+                'pola' => 'pengawas.edukasi.*',
+                'ikon' => 'book',
+            ],
         ];
     } elseif ($role === 'petugas lapangan') {
         $menu = [
@@ -70,6 +94,12 @@
                 'route' => 'petugas.dashboard',
                 'pola' => 'petugas.dashboard*',
                 'ikon' => 'grid',
+            ],
+            [
+                'label' => 'Peta Interaktif',
+                'route' => 'peta.index',
+                'pola' => 'peta.*',
+                'ikon' => 'map',
             ],
             [
                 'label' => 'Surat Tugas Inspeksi',
@@ -99,22 +129,34 @@
                 'ikon' => 'grid',
             ],
             [
+                'label' => 'Peta Interaktif',
+                'route' => 'peta.index',
+                'pola' => 'peta.*',
+                'ikon' => 'map',
+            ],
+            [
                 'label' => 'Laporan Saya',
-                'route' => null,
-                'pola' => null,
+                'route' => 'masyarakat.laporan.index',
+                'pola' => 'masyarakat.laporan.*',
                 'ikon' => 'database',
             ],
             [
                 'label' => 'Buat Pengaduan',
-                'route' => null,
-                'pola' => null,
+                'route' => 'masyarakat.laporan.create',
+                'pola' => 'masyarakat.laporan.create',
                 'ikon' => 'map',
             ],
             [
                 'label' => 'Kegiatan Konservasi',
-                'route' => null,
-                'pola' => null,
+                'route' => 'masyarakat.kegiatan.index',
+                'pola' => 'masyarakat.kegiatan.*',
                 'ikon' => 'users',
+            ],
+            [
+                'label' => 'Materi Edukasi',
+                'route' => 'edukasi.index',
+                'pola' => 'edukasi.*',
+                'ikon' => 'book',
             ],
         ];
     }

@@ -18,7 +18,7 @@ class AppLayoutTest extends TestCase
             ->assertSee('Mode demo akademik')
             ->assertSee('data-buka-sidebar', false)
             ->assertSee('sidebar-mobile', false)
-            ->assertSee('aria-disabled="true"', false);
+            ->assertSee('/masyarakat/kegiatan', false);
     }
 
     public function test_layout_guest_menampilkan_brand_dan_slot_konten(): void
