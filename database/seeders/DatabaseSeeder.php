@@ -13,6 +13,9 @@ class DatabaseSeeder extends Seeder
             AdminAwalSeeder::class,
             PenggunaSeeder::class,
             WilayahSeeder::class,
+            SumberDataSeeder::class,
+            MateriEdukasiSeeder::class,
+main
         ]);
     }
 }
