@@ -142,8 +142,8 @@
             ],
             [
                 'label' => 'Kegiatan Konservasi',
-                'route' => null,
-                'pola' => null,
+                'route' => 'masyarakat.kegiatan.index',
+                'pola' => 'masyarakat.kegiatan.*',
                 'ikon' => 'users',
             ],
         ];
