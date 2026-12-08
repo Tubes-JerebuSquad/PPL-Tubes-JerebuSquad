@@ -40,6 +40,7 @@ Route::middleware('auth')->group(function () {
     // Dashboard Peran Pengawas
     Route::prefix('pengawas')->name('pengawas.')->group(function () {
         Route::get('/dashboard', [PengawasDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/ekspor', [\App\Http\Controllers\Pengawas\EksporLaporanController::class, 'unduh'])->name('dashboard.ekspor');
     });
 
     // Dashboard Peran Petugas Lapangan

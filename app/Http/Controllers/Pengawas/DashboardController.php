@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Pengawas;
 
 use App\Http\Controllers\Controller;
+use App\Support\RekapLaporan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -12,6 +13,7 @@ class DashboardController extends Controller
 {
     /**
      * Menampilkan dashboard utama untuk peran Pengawas.
+     * Angka rekap mengikuti filter (wilayah, periode, kategori, status).
      */
     public function index(Request $request): View
     {
@@ -21,20 +23,22 @@ class DashboardController extends Controller
             abort(403, 'Akses khusus Pengawas.');
         }
 
+        $filter = RekapLaporan::validasi($request);
+
         // Nilai status dibandingkan dalam huruf besar agar data lama/baru tetap terhitung.
-        $ringkasanStatus = DB::table('laporan')
-            ->selectRaw('UPPER(status_laporan) as status, COUNT(*) as total')
-            ->groupByRaw('UPPER(status_laporan)')
+        $ringkasanStatus = RekapLaporan::query($filter)
+            ->selectRaw('UPPER(laporan.status_laporan) as status, COUNT(*) as total')
+            ->groupByRaw('UPPER(laporan.status_laporan)')
             ->orderByDesc('total')
             ->pluck('total', 'status');
 
-        $ringkasanKategori = DB::table('laporan')
-            ->selectRaw('kategori, COUNT(*) as total')
-            ->groupBy('kategori')
+        $ringkasanKategori = RekapLaporan::query($filter)
+            ->selectRaw('laporan.kategori as kategori, COUNT(*) as total')
+            ->groupBy('laporan.kategori')
             ->orderByDesc('total')
             ->pluck('total', 'kategori');
 
-        $laporanTerbaru = DB::table('laporan')
+        $laporanTerbaru = RekapLaporan::query($filter)
             ->leftJoin('pengguna', 'pengguna.pengguna_id', '=', 'laporan.pelapor_id')
             ->leftJoin('wilayah', 'wilayah.wilayah_id', '=', 'laporan.wilayah_id')
             ->select([
@@ -53,6 +57,10 @@ class DashboardController extends Controller
 
         return view('pengawas.dashboard', [
             'pengawas' => $pengguna,
+            'filter' => $filter,
+            'opsiWilayah' => DB::table('wilayah')->where('is_aktif', true)->orderBy('nama_wilayah')->get(['wilayah_id', 'nama_wilayah']),
+            'opsiKategori' => RekapLaporan::opsiKategori(),
+            'opsiStatus' => RekapLaporan::opsiStatus(),
             'totalLaporan' => (int) $ringkasanStatus->sum(),
             'laporanPerluVerifikasi' => (int) ($ringkasanStatus['MENUNGGU_VERIFIKASI'] ?? 0),
             'tugasInspeksi' => Schema::hasTable('tugas_inspeksi') ? DB::table('tugas_inspeksi')->count() : 0,

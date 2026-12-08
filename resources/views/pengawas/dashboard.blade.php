@@ -36,6 +36,8 @@
         </div>
     </div>
 
+    @include('pengawas._filter-rekap')
+
     <!-- Ringkasan Statistik Pengawas -->
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <!-- Total Laporan Masuk -->
