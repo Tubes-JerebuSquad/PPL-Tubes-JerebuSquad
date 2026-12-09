@@ -22,9 +22,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [DaftarController::class, 'store'])->middleware('throttle:5,1');
 });
 
-// Peta Interaktif Multi-Layer (PBI-04 / FR-04) - Terbuka untuk seluruh peran & publik
+// Peta Interaktif Multi-Layer (PBI-04 / FR-04 & PBI-06) - Terbuka untuk seluruh peran & publik
 Route::get('/peta', [PetaInteraktifController::class, 'index'])->name('peta.index');
 Route::get('/peta-interaktif', [PetaInteraktifController::class, 'index'])->name('peta.interaktif');
+Route::get('/peta/titik-panas', [PetaInteraktifController::class, 'titikPanas'])->name('peta.titik-panas');
 
 // Rute yang membutuhkan autentikasi
 Route::middleware('auth')->group(function () {

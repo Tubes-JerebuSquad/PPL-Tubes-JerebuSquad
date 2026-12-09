@@ -12,6 +12,16 @@
   const cfg = window.RW_CONFIG || {};
   const currentRole = cfg.role || 'admin';
 
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
   const appState = {
     role: currentRole, // 'admin' | 'pengawas' | 'petugas' | 'masyarakat'
     layers: {
@@ -26,7 +36,7 @@
       hotspotFreshness: 'all'
     },
     osmStyle: 'minimalis', // 'minimalis' | 'standar'
-    selectedFeatureId: 'kw-01', // Default selected: Kawasan Konservasi Cianjur Utara (1.284 ha)
+    selectedFeatureId: cfg.selectedHotspotId || 'kw-01', // Default selected or deep-linked hotspot
     activeModalTab: 'filter'
   };
 
@@ -506,6 +516,14 @@
     });
 
     renderMapLayers();
+
+    if (cfg.selectedHotspotId) {
+      const { hotspotItems } = getAuthorizedDatasets();
+      const target = hotspotItems.find((item) => item.id === cfg.selectedHotspotId);
+      if (target && Array.isArray(target.coords)) {
+        map.flyTo(target.coords, 13, { duration: 0.6 });
+      }
+    }
   }
 
   // 5. RBAC & SPATIAL FILTER ENGINE (PRD Section 4)
@@ -535,11 +553,21 @@
       return true;
     });
 
-    // 3. Titik Panas
-    const hotspotItems = POINT_FEATURES.hotspot.filter((item) => {
-      if (!matchWilayah(item.wilayah)) return false;
-      if (hotspotFreshness === 'fresh' && item.is_stale) return false;
-      if (hotspotFreshness === 'stale' && !item.is_stale) return false;
+    // 3. Titik Panas (tersinkron dengan basis data PostGIS bila tersedia)
+    const rawHotspots = cfg.hasDbHotspots
+      ? (Array.isArray(cfg.hotspots) ? cfg.hotspots : [])
+      : POINT_FEATURES.hotspot;
+    const hotspotItems = rawHotspots.filter((item) => {
+      if (wilayah !== 'all' && item.wilayah && item.wilayah !== 'Kawasan Pantauan' && item.wilayah !== wilayah) {
+        return false;
+      }
+      const isStale = Boolean(item.is_stale) || item.status_kebaruan === 'STALE';
+      if (hotspotFreshness === 'fresh') {
+        return item.status_kebaruan ? item.status_kebaruan === 'FRESH' : !isStale;
+      }
+      if (hotspotFreshness === 'stale') {
+        return isStale;
+      }
       return true;
     });
 
@@ -647,7 +675,7 @@
           L.DomEvent.stopPropagation(e);
           selectFeature(item.id);
         });
-        marker.bindTooltip(`${item.kode} · ${item.judul}`, {
+        marker.bindTooltip(`${escapeHtml(item.kode)} · ${escapeHtml(item.judul)}`, {
           direction: 'top',
           offset: [0, -8],
           className: 'text-xs font-medium rounded-lg px-2 py-1 shadow-sm border border-gray-200'
@@ -669,7 +697,7 @@
           L.DomEvent.stopPropagation(e);
           selectFeature(item.id);
         });
-        marker.bindTooltip(`${item.kode} · ${item.judul}`, {
+        marker.bindTooltip(`${escapeHtml(item.kode)} · ${escapeHtml(item.judul)}`, {
           direction: 'top',
           offset: [0, -8],
           className: 'text-xs font-medium rounded-lg px-2 py-1 shadow-sm border border-gray-200'
@@ -691,7 +719,7 @@
           L.DomEvent.stopPropagation(e);
           selectFeature(item.id);
         });
-        marker.bindTooltip(`${item.kode} · ${item.judul}`, {
+        marker.bindTooltip(`${escapeHtml(item.kode)} · ${escapeHtml(item.judul)}`, {
           direction: 'top',
           offset: [0, -8],
           className: 'text-xs font-medium rounded-lg px-2 py-1 shadow-sm border border-gray-200'
@@ -746,53 +774,64 @@
 
     let html = `
       <div class="pb-2.5 border-b border-gray-100">
-        <div class="text-xs font-bold text-gray-900 leading-snug">${feature.nama || feature.judul}</div>
-        ${feature.kode ? `<div class="text-[11px] font-mono text-gray-400 mt-0.5">${feature.kode}</div>` : ''}
+        <div class="text-xs font-bold text-gray-900 leading-snug">${escapeHtml(feature.nama || feature.judul)}</div>
+        ${feature.kode ? `<div class="text-[11px] font-mono text-gray-400 mt-0.5">${escapeHtml(feature.kode)}</div>` : ''}
       </div>
 
       <div class="space-y-2.5">
         <div>
           <div class="text-[11px] text-gray-400 font-medium">Wilayah</div>
-          <div class="text-[13px] font-bold text-gray-900 mt-0.5">${feature.wilayah}</div>
+          <div class="text-[13px] font-bold text-gray-900 mt-0.5">${escapeHtml(feature.wilayah)}</div>
         </div>
 
         <div>
-          <div class="text-[11px] text-gray-400 font-medium">Luas estimasi</div>
-          <div class="text-[13px] font-bold text-gray-900 mt-0.5">${feature.luas}</div>
+          <div class="text-[11px] text-gray-400 font-medium">${feature.layer === 'hotspot' ? 'Koordinat' : 'Luas estimasi'}</div>
+          <div class="text-[13px] font-bold text-gray-900 mt-0.5">${escapeHtml(feature.luas)}</div>
         </div>
 
         <div>
           <div class="text-[11px] text-gray-400 font-medium">Sumber</div>
-          <div class="text-[13px] font-bold text-gray-900 mt-0.5">${feature.sumber}</div>
-          <div class="text-[11px] text-gray-500 mt-0.5">${feature.provenance}</div>
+          <div class="text-[13px] font-bold text-gray-900 mt-0.5">${escapeHtml(feature.sumber)}</div>
+          <div class="text-[11px] text-gray-500 mt-0.5">${escapeHtml(feature.provenance)}</div>
         </div>
 
         <div>
           <div class="text-[11px] text-gray-400 font-medium">Status</div>
-          <div class="text-[13px] ${statusStyle} mt-0.5">${feature.status}</div>
+          <div class="text-[13px] ${statusStyle} mt-0.5">${escapeHtml(feature.status)}</div>
         </div>
       </div>
     `;
 
-    // Stale Warning Banner if Hotspot > 24h
+    // Stale / Freshness Warning Banner (PBI-06 FR-06.7)
     if (feature.layer === 'hotspot') {
-      if (feature.is_stale) {
+      if (feature.is_stale || feature.status_kebaruan === 'STALE') {
         html += `
           <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
             <div class="font-bold flex items-center gap-1.5">
               <i data-lucide="clock-alert" class="w-3.5 h-3.5 text-amber-700 shrink-0"></i>
-              <span>Data Usang (&gt; 24 jam)</span>
+              <span>Data Usang (STALE)</span>
             </div>
-            <p class="mt-1 text-amber-800/90 leading-relaxed">${feature.freshness_text}. Hanya ditampilkan sebagai referensi anomali suhu historis.</p>
+            <p class="mt-1 text-amber-800/90 leading-relaxed">${escapeHtml(feature.freshness_text)}. Hanya sebagai indikasi awal historis.</p>
+          </div>
+        `;
+      } else if (feature.status_kebaruan === 'UNKNOWN') {
+        html += `
+          <div class="p-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[11px] text-gray-700 font-medium">
+            ${escapeHtml(feature.freshness_text)} · Kepercayaan: ${escapeHtml(feature.confidence)}
           </div>
         `;
       } else {
         html += `
           <div class="p-2 rounded-xl bg-emerald-50/80 border border-emerald-200 text-[11px] text-forest-800 font-medium">
-            &#10003; ${feature.freshness_text} · Kepercayaan: ${feature.confidence}
+            &#10003; ${escapeHtml(feature.freshness_text)} · Kepercayaan: ${escapeHtml(feature.confidence)}
           </div>
         `;
       }
+      html += `
+        <div class="p-2 rounded-xl bg-[#FDF6E7] border border-[#F3E2BE] text-[10px] text-[#8A6116] leading-relaxed">
+          Titik panas adalah indikasi awal anomali suhu permukaan, bukan konfirmasi kejadian kebakaran.
+        </div>
+      `;
     }
 
     // Role-Permitted Technical / Provenance Attributes (PRD Section 4)
@@ -810,13 +849,13 @@
     } else if (feature.layer === 'hotspot') {
       if (role !== 'masyarakat') {
         extraAttrs += `
-          <div class="flex justify-between"><span>Satelit / Suhu Kecerahan:</span><span class="font-semibold text-gray-800">${feature.satellite} · ${feature.brightness}</span></div>
+          <div class="flex justify-between"><span>Satelit / Suhu Kecerahan:</span><span class="font-semibold text-gray-800">${escapeHtml(feature.satellite)} · ${escapeHtml(feature.brightness)}</span></div>
         `;
       }
       if (role === 'admin') {
         extraAttrs += `
-          <div class="flex justify-between"><span>Sumber ID:</span><span class="font-mono font-semibold text-gray-800">${feature.sumber_id}</span></div>
-          <div class="flex justify-between"><span>Waktu Impor:</span><span class="text-gray-700">${feature.waktu_impor}</span></div>
+          <div class="flex justify-between"><span>Sumber ID:</span><span class="font-mono font-semibold text-gray-800">${escapeHtml(feature.sumber_id)}</span></div>
+          <div class="flex justify-between"><span>Waktu Impor:</span><span class="text-gray-700">${escapeHtml(feature.waktu_impor)}</span></div>
         `;
       }
     } else if (feature.layer === 'laporan') {
@@ -926,7 +965,7 @@
       items.push(`
         <div class="flex items-center gap-2.5">
           <span class="w-3.5 h-3.5 rounded-full bg-[#E07A22] border-2 border-white shadow-xs shrink-0"></span>
-          <span>Titik Panas — Segar (&lt; 24 jam)</span>
+          <span>Titik Panas — Segar (FRESH)</span>
         </div>
       `);
       items.push(`
@@ -934,7 +973,7 @@
           <span class="relative w-3.5 h-3.5 rounded-full bg-[#E07A22] border-2 border-white ring-1 ring-amber-500 shadow-xs shrink-0">
             <span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-200 border border-amber-800"></span>
           </span>
-          <span>Titik Panas — Data Usang (&gt; 24 jam)</span>
+          <span>Titik Panas — Data Usang (STALE)</span>
         </div>
       `);
     }
@@ -1207,9 +1246,9 @@
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">Kesegaran Data Titik Panas (Hotspot)</label>
             <select id="modalFilterHotspot" onchange="RW_GIS.applyModalFilters()" class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-800">
-              <option value="all" ${appState.filters.hotspotFreshness === 'all' ? 'selected' : ''}>Semua (Data Segar &amp; Data Usang)</option>
-              <option value="fresh" ${appState.filters.hotspotFreshness === 'fresh' ? 'selected' : ''}>Hanya Segar (&lt; 24 jam)</option>
-              <option value="stale" ${appState.filters.hotspotFreshness === 'stale' ? 'selected' : ''}>Hanya Data Usang (&gt; 24 jam)</option>
+              <option value="all" ${appState.filters.hotspotFreshness === 'all' ? 'selected' : ''}>Semua (Segar, Usang, &amp; Belum Dikonfirmasi)</option>
+              <option value="fresh" ${appState.filters.hotspotFreshness === 'fresh' ? 'selected' : ''}>Hanya Segar (FRESH)</option>
+              <option value="stale" ${appState.filters.hotspotFreshness === 'stale' ? 'selected' : ''}>Hanya Data Usang (STALE)</option>
             </select>
           </div>
         </div>
@@ -1351,6 +1390,24 @@
     }, 3200);
   }
 
+  function fitHotspotsBounds() {
+    const { hotspotItems } = getAuthorizedDatasets();
+    if (!hotspotItems.length || !map) {
+      showToast('Belum ada titik panas pada filter saat ini.');
+      return;
+    }
+
+    if (hotspotItems.length === 1) {
+      map.flyTo(hotspotItems[0].coords, 13, { duration: 0.6 });
+      selectFeature(hotspotItems[0].id);
+      return;
+    }
+
+    const bounds = L.latLngBounds(hotspotItems.map((item) => item.coords));
+    map.fitBounds(bounds, { padding: [48, 48], maxZoom: 13 });
+    selectFeature(hotspotItems[0].id);
+  }
+
   // EXPORT TO GLOBAL SCOPE
   window.RW_GIS = {
     initLeafletMap,
@@ -1361,6 +1418,7 @@
     setOsmStyle,
     setQuickRegionFilter,
     resetMapExtent,
+    fitHotspotsBounds,
     geolocateUser,
     toggleSidebar,
     openModal,
