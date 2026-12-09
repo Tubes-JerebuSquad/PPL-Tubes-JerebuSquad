@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Edukasi;
 
+use App\Enums\StatusPublikasi;
 use App\Models\MateriEdukasi;
 use App\Models\Pengguna;
 use Database\Seeders\MateriEdukasiSeeder;
@@ -190,5 +191,106 @@ class MateriEdukasiHalamanTest extends TestCase
         $this->assertSame(2, MateriEdukasi::query()->terbit()->count());
         $this->assertSame(1, MateriEdukasi::query()->draf()->count());
         $this->assertSame(1, MateriEdukasi::query()->arsip()->count());
+    }
+
+    public function test_tamu_melihat_tombol_masuk_dan_dashboard_warga_punya_tautan_edukasi(): void
+    {
+        $materi = MateriEdukasi::factory()->terbit()->create([
+            'dibuat_oleh' => $this->pengawas->pengguna_id,
+            'judul' => 'Akses Edukasi Publik',
+        ]);
+        $masyarakat = Pengguna::factory()->masyarakat()->create();
+
+        $this->get(route('edukasi.index'))
+            ->assertOk()
+            ->assertSee('Masuk')
+            ->assertSee(route('login'), false);
+
+        $this->get(route('edukasi.show', $materi))
+            ->assertOk()
+            ->assertSee('Masuk')
+            ->assertSee(route('login'), false);
+
+        $this->actingAs($masyarakat)
+            ->get(route('edukasi.index'))
+            ->assertOk()
+            ->assertDontSee(route('login'), false);
+
+        $this->actingAs($masyarakat)
+            ->get(route('edukasi.show', $materi))
+            ->assertOk()
+            ->assertDontSee(route('login'), false);
+
+        $this->actingAs($masyarakat)
+            ->get(route('masyarakat.dashboard'))
+            ->assertOk()
+            ->assertSee('Baca Materi Edukasi')
+            ->assertSee(route('edukasi.index'), false);
+    }
+
+    public function test_filter_status_publikasi_tidak_valid_ditolak_validasi_pengawas(): void
+    {
+        $this->actingAs($this->pengawas)
+            ->from(route('pengawas.edukasi.index'))
+            ->get(route('pengawas.edukasi.index', ['status_publikasi' => 'tidak_valid']))
+            ->assertSessionHasErrors('status_publikasi');
+    }
+
+    public function test_paginasi_edukasi_publik_dan_pengawas_mempertahankan_query_filter(): void
+    {
+        MateriEdukasi::factory()->count(13)->terbit()->create([
+            'dibuat_oleh' => $this->pengawas->pengguna_id,
+            'kategori' => 'Pelestarian Hutan',
+        ]);
+
+        MateriEdukasi::factory()->count(16)->draf()->create([
+            'dibuat_oleh' => $this->pengawas->pengguna_id,
+            'kategori' => 'Mitigasi Bencana',
+        ]);
+
+        $this->get(route('edukasi.index', ['kategori' => 'Pelestarian Hutan']))
+            ->assertOk()
+            ->assertViewHas('daftarMateri', fn ($daftarMateri) => $daftarMateri->perPage() === 12
+                && $daftarMateri->total() === 13
+                && $daftarMateri->count() === 12
+                && str_contains((string) $daftarMateri->url(2), 'kategori=Pelestarian'));
+
+        $this->get(route('edukasi.index', ['kategori' => 'Pelestarian Hutan', 'page' => 2]))
+            ->assertOk()
+            ->assertViewHas('daftarMateri', fn ($daftarMateri) => $daftarMateri->currentPage() === 2
+                && $daftarMateri->count() === 1);
+
+        $this->actingAs($this->pengawas)
+            ->get(route('pengawas.edukasi.index', ['status_publikasi' => StatusPublikasi::DRAFT->value]))
+            ->assertOk()
+            ->assertViewHas('daftarMateri', fn ($daftarMateri) => $daftarMateri->perPage() === 15
+                && $daftarMateri->total() === 16
+                && $daftarMateri->count() === 15
+                && str_contains((string) $daftarMateri->url(2), 'status_publikasi='.StatusPublikasi::DRAFT->value));
+
+        $this->actingAs($this->pengawas)
+            ->get(route('pengawas.edukasi.index', ['status_publikasi' => StatusPublikasi::DRAFT->value, 'page' => 2]))
+            ->assertOk()
+            ->assertViewHas('daftarMateri', fn ($daftarMateri) => $daftarMateri->currentPage() === 2
+                && $daftarMateri->count() === 1);
+    }
+
+    public function test_konten_dan_judul_berbahaya_diescape_pada_halaman_publik(): void
+    {
+        $materiXss = MateriEdukasi::factory()->terbit()->create([
+            'dibuat_oleh' => $this->pengawas->pengguna_id,
+            'judul' => 'Waspada <script>alert(1)</script> Karhutla',
+            'konten' => "Isi edukasi aman.\n\n<script>alert(1)</script>",
+        ]);
+
+        $this->get(route('edukasi.index'))
+            ->assertOk()
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
+
+        $this->get(route('edukasi.show', $materiXss))
+            ->assertOk()
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
     }
 }

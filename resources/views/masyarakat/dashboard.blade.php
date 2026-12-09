@@ -120,6 +120,14 @@
                     </p>
                 </div>
             </div>
+            <div class="mt-4 border-t border-line pt-4">
+                <a href="{{ route('edukasi.index') }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-rimba-700 transition hover:text-rimba-600">
+                    Baca Materi Edukasi
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 5l5 5-5 5" />
+                    </svg>
+                </a>
+            </div>
         </div>
 
         <!-- Tabel Riwayat Aduan Saya -->

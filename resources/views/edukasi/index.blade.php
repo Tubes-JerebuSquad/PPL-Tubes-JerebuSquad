@@ -26,6 +26,8 @@
 
         @if ($penggunaAktif instanceof \App\Models\Pengguna && $penggunaAktif->isAktif() && $penggunaAktif->isPengawas())
             <a href="{{ route('pengawas.edukasi.index') }}" class="btn-secondary shrink-0">Kelola materi</a>
+        @elseif (auth()->guest())
+            <a href="{{ route('login') }}" class="btn-primary shrink-0">Masuk</a>
         @endif
     </div>
 
