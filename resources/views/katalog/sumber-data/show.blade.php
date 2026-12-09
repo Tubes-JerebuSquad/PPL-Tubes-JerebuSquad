@@ -35,6 +35,12 @@
                     <x-ui.badge :variant="$sumberData->status_kualitas?->variant() ?? 'neutral'">
                         {{ $sumberData->status_kualitas?->label() ?? 'Belum diketahui' }}
                     </x-ui.badge>
+                    @php
+                        $statusKebaruan = $sumberData->statusKebaruanEnum();
+                    @endphp
+                    <x-ui.badge :variant="$statusKebaruan->variant()">
+                        {{ $statusKebaruan->label() }}
+                    </x-ui.badge>
                 </div>
             </div>
 
@@ -340,7 +346,7 @@
                     </div>
 
                     <div>
-                        <dt class="text-xs text-ink-400">Data terakhir diambil dari sumber</dt>
+                        <dt class="text-xs text-ink-400">Data terakhir diambil / dikonfirmasi</dt>
                         <dd class="mt-0.5 text-ink-700">
                             {{ $sumberData->terakhir_diambil_pada?->format('d M Y • H:i') ?? 'Belum pernah diambil' }}
                         </dd>
@@ -348,10 +354,22 @@
 
                     <div>
                         <dt class="text-xs text-ink-400">Status kebaruan data</dt>
-                        <dd class="mt-1">
-                            <x-ui.badge :variant="$sumberData->status_kebaruan === 'FRESH' ? 'success' : ($sumberData->status_kebaruan === 'UNKNOWN' ? 'neutral' : 'warning')">
-                                {{ $sumberData->status_kebaruan === 'UNKNOWN' ? 'Belum diketahui' : $sumberData->status_kebaruan }}
+                        <dd class="mt-1 space-y-2">
+                            <x-ui.badge :variant="$statusKebaruan->variant()">
+                                {{ $statusKebaruan === \App\Enums\StatusKebaruan::UNKNOWN ? 'Belum diketahui / UNKNOWN' : $statusKebaruan->label() }}
                             </x-ui.badge>
+                            @if ($sumberData->perluKonfirmasiKebaruan())
+                                <p class="rounded-lg border border-amber-ink/20 bg-amber-soft px-2.5 py-1.5 text-xs font-medium text-amber-ink">
+                                    Perlu Konfirmasi / Pembaruan (melewati interval {{ $sumberData->interval_penyegaran_jam }} jam).
+                                </p>
+                            @endif
+                            @if (\Illuminate\Support\Facades\Route::has('admin.titik-panas.index'))
+                                <div>
+                                    <a href="{{ route('admin.titik-panas.index', ['sumber_id' => $sumberData->sumber_id]) }}" class="text-xs font-semibold text-rimba-600 hover:text-rimba-700 hover:underline">
+                                        Kelola titik panas &amp; kesegaran &rarr;
+                                    </a>
+                                </div>
+                            @endif
                         </dd>
                     </div>
                 </dl>
