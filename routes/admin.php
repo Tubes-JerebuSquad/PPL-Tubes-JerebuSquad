@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\KawasanController;
 use App\Http\Controllers\Admin\LogAuditController;
 use App\Http\Controllers\Admin\PenggunaController;
+use App\Http\Controllers\Admin\TitikPanasController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function (): void {
@@ -17,4 +18,14 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('audit', [LogAuditController::class, 'index'])->name('audit.index');
 
     Route::resource('kawasan', KawasanController::class)->only(['index', 'show', 'create', 'store', 'edit', 'update']);
+
+    Route::resource('titik-panas', TitikPanasController::class)
+        ->parameters(['titik-panas' => 'titikPanas'])
+        ->except(['show']);
+
+    Route::patch('titik-panas/sumber/{sumberData}/segar', [TitikPanasController::class, 'konfirmasiSegar'])
+        ->name('titik-panas.sumber.segar');
+
+    Route::patch('titik-panas/sumber/{sumberData}/usang', [TitikPanasController::class, 'tandaiUsang'])
+        ->name('titik-panas.sumber.usang');
 });
