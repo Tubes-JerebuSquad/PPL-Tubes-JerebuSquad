@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             WilayahSeeder::class,
             SumberDataSeeder::class,
             MateriEdukasiSeeder::class,
+            TitikPanasSeeder::class,
         ]);
     }
 }

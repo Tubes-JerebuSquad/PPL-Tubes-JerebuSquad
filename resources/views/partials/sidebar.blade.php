@@ -24,6 +24,12 @@
                 'ikon' => 'database',
             ],
             [
+                'label' => 'Titik Panas',
+                'route' => 'admin.titik-panas.index',
+                'pola' => 'admin.titik-panas.*',
+                'ikon' => 'flame',
+            ],
+            [
                 'label' => 'Sumber Data',
                 'route' => 'katalog.sumber-data.index',
                 'pola' => 'katalog.sumber-data.*',
