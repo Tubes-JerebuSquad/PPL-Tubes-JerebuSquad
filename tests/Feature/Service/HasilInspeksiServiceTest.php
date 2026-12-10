@@ -163,6 +163,12 @@ class HasilInspeksiServiceTest extends TestCase
             'waktu inspeksi tidak valid' => ['diinspeksi_pada' => 'bukan-tanggal'],
             'latitude tanpa longitude' => ['latitude' => -0.5, 'longitude' => null],
             'koordinat di luar rentang' => ['latitude' => -91.0, 'longitude' => 110.0],
+            'hapus_lokasi tidak valid' => ['hapus_lokasi' => 'mungkin'],
+            'hapus_lokasi bertentangan dengan koordinat' => [
+                'hapus_lokasi' => true,
+                'latitude' => -0.7893,
+                'longitude' => 113.9213,
+            ],
         ];
 
         foreach ($kasus as $nama => $override) {
@@ -178,7 +184,7 @@ class HasilInspeksiServiceTest extends TestCase
         $this->assertDatabaseCount('hasil_inspeksi', 0);
     }
 
-    public function test_koordinat_opsional_dan_dapat_dikosongkan(): void
+    public function test_draf_baru_tanpa_koordinat_memiliki_lokasi_null(): void
     {
         $tugas = TugasInspeksi::factory()->create();
         $petugas = $tugas->petugas;
@@ -193,12 +199,118 @@ class HasilInspeksiServiceTest extends TestCase
             ['latitude' => null, 'longitude' => null],
             $tanpaLokasi->koordinat(),
         );
+    }
 
-        $denganLokasi = $this->service->simpanDraf($tugas, $petugas, $this->dataDraf());
+    public function test_memperbarui_draf_tanpa_koordinat_mempertahankan_lokasi_lama(): void
+    {
+        $tugas = TugasInspeksi::factory()->create();
+        $petugas = $tugas->petugas;
 
-        $this->assertSame($tanpaLokasi->hasil_id, $denganLokasi->hasil_id);
+        $awal = $this->service->simpanDraf($tugas, $petugas, $this->dataDraf());
+        $koordinatAwal = $awal->koordinat();
 
-        $koordinat = $denganLokasi->koordinat();
+        $dataTanpaLokasi = $this->dataDraf([
+            'temuan' => 'Temuan diperbarui tanpa mengubah koordinat.',
+        ]);
+        unset($dataTanpaLokasi['latitude'], $dataTanpaLokasi['longitude']);
+
+        $diperbarui = $this->service->simpanDraf($tugas, $petugas, $dataTanpaLokasi);
+
+        $this->assertSame($awal->hasil_id, $diperbarui->hasil_id);
+        $this->assertSame('Temuan diperbarui tanpa mengubah koordinat.', $diperbarui->temuan);
+
+        $koordinat = $diperbarui->koordinat();
+        $this->assertEqualsWithDelta($koordinatAwal['latitude'], $koordinat['latitude'], 0.0000001);
+        $this->assertEqualsWithDelta($koordinatAwal['longitude'], $koordinat['longitude'], 0.0000001);
+    }
+
+    public function test_memperbarui_draf_dengan_koordinat_baru_mengubah_lokasi(): void
+    {
+        $tugas = TugasInspeksi::factory()->create();
+        $petugas = $tugas->petugas;
+
+        $awal = $this->service->simpanDraf($tugas, $petugas, $this->dataDraf());
+
+        $diperbarui = $this->service->simpanDraf($tugas, $petugas, $this->dataDraf([
+            'latitude' => -1.2345,
+            'longitude' => 114.5678,
+        ]));
+
+        $this->assertSame($awal->hasil_id, $diperbarui->hasil_id);
+        $this->assertSame(1, $diperbarui->nomor_versi);
+
+        $koordinat = $diperbarui->koordinat();
+        $this->assertEqualsWithDelta(-1.2345, $koordinat['latitude'], 0.0000001);
+        $this->assertEqualsWithDelta(114.5678, $koordinat['longitude'], 0.0000001);
+    }
+
+    public function test_menolak_hanya_satu_koordinat_saat_memperbarui_draf(): void
+    {
+        $tugas = TugasInspeksi::factory()->create();
+        $petugas = $tugas->petugas;
+
+        $awal = $this->service->simpanDraf($tugas, $petugas, $this->dataDraf());
+        $koordinatAwal = $awal->koordinat();
+
+        $kasus = [
+            'latitude saja' => ['latitude' => -1.0, 'longitude' => null],
+            'longitude saja' => ['latitude' => null, 'longitude' => 115.0],
+        ];
+
+        foreach ($kasus as $nama => $override) {
+            try {
+                $this->service->simpanDraf($tugas, $petugas, $this->dataDraf($override));
+
+                $this->fail('Koordinat tidak lengkap seharusnya ditolak: '.$nama);
+            } catch (InvalidArgumentException $exception) {
+                $this->assertNotSame('', $exception->getMessage(), $nama);
+            }
+        }
+
+        $this->assertDatabaseCount('hasil_inspeksi', 1);
+
+        $awal->refresh();
+        $koordinat = $awal->koordinat();
+
+        $this->assertEqualsWithDelta($koordinatAwal['latitude'], $koordinat['latitude'], 0.0000001);
+        $this->assertEqualsWithDelta($koordinatAwal['longitude'], $koordinat['longitude'], 0.0000001);
+    }
+
+    public function test_menghapus_koordinat_dengan_hapus_lokasi(): void
+    {
+        $tugas = TugasInspeksi::factory()->create();
+        $petugas = $tugas->petugas;
+
+        $awal = $this->service->simpanDraf($tugas, $petugas, $this->dataDraf());
+        $this->assertNotNull($awal->lokasi);
+
+        $dataHapus = $this->dataDraf(['hapus_lokasi' => true]);
+        unset($dataHapus['latitude'], $dataHapus['longitude']);
+
+        $dihapus = $this->service->simpanDraf($tugas, $petugas, $dataHapus);
+
+        $this->assertSame($awal->hasil_id, $dihapus->hasil_id);
+        $this->assertNull($dihapus->lokasi);
+        $this->assertSame(
+            ['latitude' => null, 'longitude' => null],
+            $dihapus->koordinat(),
+        );
+    }
+
+    public function test_hapus_lokasi_false_tidak_menghapus_koordinat(): void
+    {
+        $tugas = TugasInspeksi::factory()->create();
+        $petugas = $tugas->petugas;
+
+        $awal = $this->service->simpanDraf($tugas, $petugas, $this->dataDraf());
+
+        $data = $this->dataDraf(['hapus_lokasi' => false]);
+        unset($data['latitude'], $data['longitude']);
+
+        $diperbarui = $this->service->simpanDraf($tugas, $petugas, $data);
+
+        $this->assertSame($awal->hasil_id, $diperbarui->hasil_id);
+        $koordinat = $diperbarui->koordinat();
         $this->assertEqualsWithDelta(-0.7893, $koordinat['latitude'], 0.0000001);
         $this->assertEqualsWithDelta(113.9213, $koordinat['longitude'], 0.0000001);
     }
