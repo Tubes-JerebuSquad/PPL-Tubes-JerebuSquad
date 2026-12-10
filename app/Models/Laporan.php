@@ -145,6 +145,27 @@ class Laporan extends Model
             ->orderByDesc('peristiwa_id');
     }
 
+    /**
+     * Daftar tugas inspeksi untuk laporan ini, diurutkan dari penugasan terbaru.
+     *
+     * @return HasMany<TugasInspeksi, $this>
+     */
+    public function tugasInspeksi(): HasMany
+    {
+        return $this->hasMany(TugasInspeksi::class, 'laporan_id', 'laporan_id')
+            ->orderByDesc('ditugaskan_pada')
+            ->orderByDesc('tugas_inspeksi_id');
+    }
+
+    /**
+     * @return HasOne<TugasInspeksi, $this>
+     */
+    public function tugasInspeksiTerbaru(): HasOne
+    {
+        return $this->hasOne(TugasInspeksi::class, 'laporan_id', 'laporan_id')
+            ->ofMany('tugas_inspeksi_id', 'max');
+    }
+
     public function statusEnum(): ?StatusLaporan
     {
         return StatusLaporan::dariNilai($this->status_laporan);
