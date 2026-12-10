@@ -95,6 +95,53 @@ class HasilInspeksiService
     }
 
     /**
+     * Kirim hasil inspeksi: ubah status DRAFT terbaru menjadi SUBMITTED.
+     *
+     * Hanya status_hasil yang berubah; data temuan, foto, nomor versi, status
+     * tugas, status laporan, dan peristiwa laporan tidak disentuh.
+     *
+     * @throws AuthorizationException
+     * @throws HasilInspeksiTerkunciException
+     * @throws InvalidArgumentException
+     */
+    public function kirimHasil(TugasInspeksi $tugas, Pengguna $petugas): HasilInspeksi
+    {
+        return DB::transaction(function () use ($tugas, $petugas): HasilInspeksi {
+            $tugasTerkunci = TugasInspeksi::query()
+                ->whereKey($tugas->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->pastikanPetugasBerwenang($tugasTerkunci, $petugas);
+
+            $hasilTerbaru = HasilInspeksi::query()
+                ->where('tugas_inspeksi_id', $tugasTerkunci->tugas_inspeksi_id)
+                ->orderByDesc('nomor_versi')
+                ->orderByDesc('hasil_id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($hasilTerbaru === null) {
+                throw new InvalidArgumentException(
+                    'Belum ada hasil inspeksi yang dapat dikirim; simpan draf terlebih dahulu.'
+                );
+            }
+
+            if ($hasilTerbaru->statusHasilEnum() !== StatusHasilInspeksi::DRAFT) {
+                throw new HasilInspeksiTerkunciException;
+            }
+
+            $this->pastikanDataSiapDikirim($hasilTerbaru);
+
+            $hasilTerbaru->forceFill([
+                'status_hasil' => StatusHasilInspeksi::SUBMITTED->value,
+            ])->save();
+
+            return $hasilTerbaru->refresh();
+        });
+    }
+
+    /**
      * Lampirkan foto bukti ke draf hasil inspeksi milik tugas ini.
      *
      * Berkas disimpan privat di disk lokal, metadata dicatat pada berkas_media,
@@ -232,6 +279,34 @@ class HasilInspeksiService
 
         if ($validator->fails()) {
             throw new ValidationException($validator);
+        }
+    }
+
+    /**
+     * Validasi kelengkapan hasil sebelum dikirim. Membaca nilai mentah agar
+     * data lama yang tidak dapat di-cast tetap ditolak dengan rapi.
+     *
+     * @throws InvalidArgumentException
+     */
+    private function pastikanDataSiapDikirim(HasilInspeksi $hasil): void
+    {
+        $temuan = trim((string) $hasil->getRawOriginal('temuan'));
+
+        if ($temuan === '') {
+            throw new InvalidArgumentException('Temuan hasil inspeksi wajib diisi sebelum dikirim.');
+        }
+
+        $kelasMentah = $hasil->getRawOriginal('kelas_keyakinan');
+        $kelas = is_string($kelasMentah) ? KelasKeyakinan::dariNilai($kelasMentah) : null;
+
+        if ($kelas === null) {
+            throw new InvalidArgumentException('Kelas keyakinan hasil inspeksi tidak valid.');
+        }
+
+        $waktuMentah = $hasil->getRawOriginal('diinspeksi_pada');
+
+        if ($waktuMentah === null || trim((string) $waktuMentah) === '') {
+            throw new InvalidArgumentException('Waktu inspeksi wajib tersedia sebelum hasil dikirim.');
         }
     }
 
