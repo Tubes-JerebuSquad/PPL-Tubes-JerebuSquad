@@ -5,19 +5,27 @@ namespace App\Services;
 use App\Enums\KelasKeyakinan;
 use App\Enums\StatusHasilInspeksi;
 use App\Exceptions\HasilInspeksiTerkunciException;
+use App\Models\BerkasMedia;
 use App\Models\HasilInspeksi;
 use App\Models\Pengguna;
 use App\Models\TugasInspeksi;
 use App\Support\LokasiSpasial;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Throwable;
 
 class HasilInspeksiService
 {
+    public const MAKSIMAL_FOTO = 5;
+
     /**
      * Simpan draf hasil inspeksi: buat versi 1 bila belum ada, atau perbarui
      * baris draf terbaru tanpa menaikkan nomor versi.
@@ -84,6 +92,147 @@ class HasilInspeksiService
 
             return $hasil->refresh();
         });
+    }
+
+    /**
+     * Lampirkan foto bukti ke draf hasil inspeksi milik tugas ini.
+     *
+     * Berkas disimpan privat di disk lokal, metadata dicatat pada berkas_media,
+     * lalu dihubungkan ke foto_hasil_inspeksi dengan urutan_tampilan berurutan.
+     * Bila terjadi kegagalan, baris database di-rollback dan hanya berkas yang
+     * baru dibuat pada operasi ini yang dihapus.
+     *
+     * @param  array<int, UploadedFile>  $fileFoto
+     * @return array<int, BerkasMedia>
+     *
+     * @throws AuthorizationException
+     * @throws HasilInspeksiTerkunciException
+     * @throws InvalidArgumentException
+     * @throws ValidationException
+     */
+    public function lampirkanFoto(TugasInspeksi $tugas, Pengguna $petugas, array $fileFoto): array
+    {
+        $fileFoto = array_values($fileFoto);
+
+        $pathBaruTersimpan = [];
+
+        try {
+            return DB::transaction(function () use (
+                $tugas,
+                $petugas,
+                $fileFoto,
+                &$pathBaruTersimpan,
+            ): array {
+                $tugasTerkunci = TugasInspeksi::query()
+                    ->whereKey($tugas->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $this->pastikanPetugasBerwenang($tugasTerkunci, $petugas);
+
+                $hasil = HasilInspeksi::query()
+                    ->where('tugas_inspeksi_id', $tugasTerkunci->tugas_inspeksi_id)
+                    ->orderByDesc('nomor_versi')
+                    ->orderByDesc('hasil_id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($hasil === null) {
+                    throw new InvalidArgumentException(
+                        'Hasil inspeksi belum tersedia; simpan draf terlebih dahulu sebelum melampirkan foto.'
+                    );
+                }
+
+                // Hanya DRAFT yang boleh menerima foto. Status lain (mis. SUBMITTED) dikunci.
+                if ($hasil->statusHasilEnum() !== StatusHasilInspeksi::DRAFT) {
+                    throw new HasilInspeksiTerkunciException;
+                }
+
+                $this->validasiBerkasFoto($fileFoto);
+
+                $jumlahLama = (int) DB::table('foto_hasil_inspeksi')
+                    ->where('hasil_id', $hasil->hasil_id)
+                    ->count();
+
+                if (($jumlahLama + count($fileFoto)) > self::MAKSIMAL_FOTO) {
+                    throw ValidationException::withMessages([
+                        'foto' => 'Total foto hasil inspeksi maksimal '.self::MAKSIMAL_FOTO.' berkas.',
+                    ]);
+                }
+
+                $urutan = ((int) DB::table('foto_hasil_inspeksi')
+                    ->where('hasil_id', $hasil->hasil_id)
+                    ->max('urutan_tampilan')) + 1;
+
+                $direktori = 'inspeksi/'.$tugasTerkunci->tugas_inspeksi_id.'/hasil-'.$hasil->hasil_id;
+                $lampiran = [];
+                $mediaBaru = [];
+
+                foreach ($fileFoto as $berkas) {
+                    $ekstensi = $berkas->extension() ?: $berkas->getClientOriginalExtension() ?: 'bin';
+                    $path = Storage::disk('local')->putFileAs($direktori, $berkas, Str::uuid().'.'.$ekstensi);
+
+                    if ($path === false) {
+                        throw new InvalidArgumentException('Foto gagal disimpan ke penyimpanan privat.');
+                    }
+
+                    $pathBaruTersimpan[] = $path;
+
+                    $media = BerkasMedia::create([
+                        'diunggah_oleh' => $petugas->pengguna_id,
+                        'kunci_penyimpanan' => $path,
+                        'nama_file_asli' => $berkas->getClientOriginalName(),
+                        'tipe_mime' => $berkas->getMimeType() ?: ($berkas->getClientMimeType() ?: 'application/octet-stream'),
+                        'ukuran_file_byte' => $berkas->getSize() ?: 0,
+                        'checksum' => $berkas->getRealPath() ? hash_file('sha256', $berkas->getRealPath()) : null,
+                        'tingkat_akses' => BerkasMedia::AKSES_PRIVAT,
+                    ]);
+
+                    $lampiran[$media->berkas_media_id] = ['urutan_tampilan' => $urutan++];
+                    $mediaBaru[] = $media;
+                }
+
+                $hasil->berkasMedia()->attach($lampiran);
+
+                return $mediaBaru;
+            });
+        } catch (Throwable $exception) {
+            if ($pathBaruTersimpan !== []) {
+                Storage::disk('local')->delete($pathBaruTersimpan);
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Validasi jenis dan ukuran foto mengikuti aturan modul laporan masyarakat.
+     *
+     * @param  array<int, UploadedFile>  $fileFoto
+     *
+     * @throws ValidationException
+     */
+    private function validasiBerkasFoto(array $fileFoto): void
+    {
+        $validator = Validator::make(
+            ['foto' => $fileFoto],
+            [
+                'foto' => ['required', 'array', 'max:'.self::MAKSIMAL_FOTO],
+                'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            ],
+            [
+                'foto.required' => 'Minimal satu foto harus dilampirkan.',
+                'foto.array' => 'Foto harus dikirim sebagai daftar berkas.',
+                'foto.max' => 'Jumlah foto maksimal '.self::MAKSIMAL_FOTO.' berkas.',
+                'foto.*.image' => 'Setiap lampiran harus berupa berkas gambar.',
+                'foto.*.mimes' => 'Format foto harus JPG, JPEG, PNG, atau WEBP.',
+                'foto.*.max' => 'Ukuran setiap foto maksimal 5 MB.',
+            ],
+        );
+
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
+        }
     }
 
     /**
