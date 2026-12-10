@@ -1,0 +1,19 @@
+<?php
+
+use App\Http\Controllers\Inspeksi\TugasInspeksiController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')
+    ->prefix('inspeksi')
+    ->name('inspeksi.')
+    ->group(function (): void {
+        Route::get('/tugas', [TugasInspeksiController::class, 'index'])->name('tugas.index');
+
+        Route::get('/tugas/{tugas}', [TugasInspeksiController::class, 'show'])
+            ->whereNumber('tugas')
+            ->name('tugas.show');
+
+        Route::get('/tugas/{tugas}/hasil', [TugasInspeksiController::class, 'hasil'])
+            ->whereNumber('tugas')
+            ->name('tugas.hasil');
+    });
