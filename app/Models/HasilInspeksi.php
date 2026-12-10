@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\KelasKeyakinan;
+use App\Enums\StatusHasilInspeksi;
 use App\Support\LokasiSpasial;
 use Database\Factories\HasilInspeksiFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -33,6 +34,8 @@ class HasilInspeksi extends Model
 
     public const STATUS_DRAFT = 'DRAFT';
 
+    public const STATUS_SUBMITTED = 'SUBMITTED';
+
     protected $table = 'hasil_inspeksi';
 
     protected $primaryKey = 'hasil_id';
@@ -41,7 +44,7 @@ class HasilInspeksi extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'status_hasil' => self::STATUS_DRAFT,
+        'status_hasil' => StatusHasilInspeksi::DRAFT->value,
     ];
 
     /**
@@ -55,6 +58,20 @@ class HasilInspeksi extends Model
             'kelas_keyakinan' => KelasKeyakinan::class,
             'dibuat_pada' => 'datetime',
         ];
+    }
+
+    /**
+     * Nilai status hasil sebagai enum; aman untuk data lama/bervariasi.
+     */
+    public function statusHasilEnum(): ?StatusHasilInspeksi
+    {
+        return StatusHasilInspeksi::dariNilai($this->status_hasil);
+    }
+
+    public function labelStatusHasil(): string
+    {
+        return $this->statusHasilEnum()?->label()
+            ?? ucwords(strtolower(str_replace('_', ' ', (string) $this->status_hasil)));
     }
 
     public function getRouteKeyName(): string
