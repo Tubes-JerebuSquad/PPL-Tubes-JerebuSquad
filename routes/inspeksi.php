@@ -17,6 +17,10 @@ Route::middleware('auth')
             ->whereNumber('tugas')
             ->name('tugas.hasil');
 
+        Route::get('/tugas/{tugas}/hasil/{hasil}/media/{berkasMedia}', [TugasInspeksiController::class, 'media'])
+            ->whereNumber(['tugas', 'hasil', 'berkasMedia'])
+            ->name('tugas.hasil.media');
+
         Route::post('/tugas/{tugas}/draf', [TugasInspeksiController::class, 'simpanDraf'])
             ->whereNumber('tugas')
             ->name('tugas.draf');

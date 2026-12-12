@@ -18,7 +18,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TugasInspeksiController extends Controller
 {
@@ -108,6 +110,65 @@ class TugasInspeksiController extends Controller
                 ->map(fn (HasilInspeksi $hasil) => $this->detailHasil($hasil))
                 ->values(),
         ]);
+    }
+
+    /**
+     * Sajikan foto bukti inspeksi privat.
+     *
+     * Hasil harus benar-benar milik tugas pada URL, media harus terlampir pada
+     * hasil tersebut, dan pengguna harus lolos policy lihatMedia. Berkas diambil
+     * dari disk lokal privat; path penyimpanan tidak pernah dikirim ke klien.
+     */
+    public function media(
+        TugasInspeksi $tugas,
+        HasilInspeksi $hasil,
+        BerkasMedia $berkasMedia,
+    ): StreamedResponse {
+        abort_unless(
+            (int) $hasil->tugas_inspeksi_id === (int) $tugas->tugas_inspeksi_id,
+            404,
+        );
+
+        Gate::authorize('lihatMedia', [$hasil, $berkasMedia]);
+
+        $disk = Storage::disk('local');
+        $jalur = (string) $berkasMedia->kunci_penyimpanan;
+
+        abort_unless($jalur !== '' && $disk->exists($jalur), 404);
+
+        $mime = $this->mimeFotoAman($berkasMedia->tipe_mime);
+        $disposition = $mime === 'application/octet-stream' ? 'attachment' : 'inline';
+
+        return $disk->response($jalur, 'foto-inspeksi.'.$this->ekstensiFoto($mime), [
+            'Content-Type' => $mime,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            'Cross-Origin-Resource-Policy' => 'same-origin',
+            'Referrer-Policy' => 'no-referrer',
+        ], $disposition);
+    }
+
+    /**
+     * Hanya MIME gambar yang telah divalidasi saat unggah yang disajikan inline.
+     */
+    private function mimeFotoAman(?string $mime): string
+    {
+        $mime = strtolower(trim((string) $mime));
+
+        return in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)
+            ? $mime
+            : 'application/octet-stream';
+    }
+
+    private function ekstensiFoto(string $mime): string
+    {
+        return match ($mime) {
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+            default => 'bin',
+        };
     }
 
     /**
