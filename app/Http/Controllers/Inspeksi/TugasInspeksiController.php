@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -32,7 +33,7 @@ class TugasInspeksiController extends Controller
      * Query sudah dibatasi berdasarkan peran, bukan mengambil seluruh tugas
      * lalu menyembunyikannya di lapisan tampilan.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse|View
     {
         $pengguna = $this->penggunaPembaca($request);
 
@@ -56,16 +57,23 @@ class TugasInspeksiController extends Controller
             fn (TugasInspeksi $tugas) => Gate::authorize('view', $tugas),
         );
 
-        return response()->json([
-            'data' => $daftar->getCollection()
-                ->map(fn (TugasInspeksi $tugas) => $this->ringkasTugas($tugas))
-                ->values(),
-            'meta' => [
-                'current_page' => $daftar->currentPage(),
-                'per_page' => $daftar->perPage(),
-                'total' => $daftar->total(),
-                'last_page' => $daftar->lastPage(),
-            ],
+        // Permintaan JSON (API/AJAX) tetap memakai kontrak Tahap 3C-1.
+        if ($request->expectsJson()) {
+            return response()->json([
+                'data' => $daftar->getCollection()
+                    ->map(fn (TugasInspeksi $tugas) => $this->ringkasTugas($tugas))
+                    ->values(),
+                'meta' => [
+                    'current_page' => $daftar->currentPage(),
+                    'per_page' => $daftar->perPage(),
+                    'total' => $daftar->total(),
+                    'last_page' => $daftar->lastPage(),
+                ],
+            ]);
+        }
+
+        return view('inspeksi.tugas.index', [
+            'daftar' => $daftar,
         ]);
     }
 

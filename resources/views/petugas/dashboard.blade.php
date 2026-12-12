@@ -88,7 +88,7 @@
                 Menu Kerja Lapangan
             </h2>
             <div class="space-y-3">
-                <a href="#" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
+                <a href="{{ route('inspeksi.tugas.index') }}" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
                     <span class="font-semibold text-sm text-ink-900 block">Daftar Surat Tugas</span>
                     <span class="text-xs text-ink-500 block mt-0.5">Lihat rincian lokasi sasaran, batas waktu, dan instruksi inspeksi</span>
                 </a>

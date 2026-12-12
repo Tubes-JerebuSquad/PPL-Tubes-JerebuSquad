@@ -57,6 +57,12 @@
                 'ikon' => 'grid',
             ],
             [
+                'label' => 'Tugas Inspeksi',
+                'route' => 'inspeksi.tugas.index',
+                'pola' => 'inspeksi.tugas.*',
+                'ikon' => 'database',
+            ],
+            [
                 'label' => 'Rencana Kegiatan',
                 'route' => 'pengawas.kegiatan.index',
                 'pola' => 'pengawas.kegiatan.*',
@@ -109,8 +115,8 @@
             ],
             [
                 'label' => 'Surat Tugas Inspeksi',
-                'route' => null,
-                'pola' => null,
+                'route' => 'inspeksi.tugas.index',
+                'pola' => 'inspeksi.tugas.*',
                 'ikon' => 'database',
             ],
             [
