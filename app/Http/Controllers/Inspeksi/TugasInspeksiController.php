@@ -3,18 +3,27 @@
 namespace App\Http\Controllers\Inspeksi;
 
 use App\Enums\KelasKeyakinan;
+use App\Exceptions\HasilInspeksiTerkunciException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Inspeksi\SimpanDrafHasilInspeksiRequest;
+use App\Http\Requests\Inspeksi\UnggahFotoHasilInspeksiRequest;
+use App\Models\BerkasMedia;
 use App\Models\HasilInspeksi;
 use App\Models\Laporan;
 use App\Models\Pengguna;
 use App\Models\TugasInspeksi;
+use App\Services\HasilInspeksiService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use InvalidArgumentException;
 
 class TugasInspeksiController extends Controller
 {
+    public function __construct(private readonly HasilInspeksiService $service) {}
+
     /**
      * Daftar tugas yang boleh dibaca pengguna.
      *
@@ -102,6 +111,119 @@ class TugasInspeksiController extends Controller
     }
 
     /**
+     * Simpan atau perbarui draf hasil inspeksi.
+     *
+     * Otorisasi penugasan ditangani FormRequest; aturan status (DRAFT vs
+     * SUBMITTED) tetap diperiksa ulang oleh service sebagai lapisan pengaman.
+     */
+    public function simpanDraf(SimpanDrafHasilInspeksiRequest $request, TugasInspeksi $tugas): JsonResponse
+    {
+        /** @var Pengguna $petugas */
+        $petugas = $request->user();
+
+        try {
+            $hasil = $this->service->simpanDraf($tugas, $petugas, $request->validated());
+        } catch (HasilInspeksiTerkunciException $exception) {
+            return $this->galatTerkunci($exception);
+        } catch (InvalidArgumentException $exception) {
+            return $this->galatValidasi($exception);
+        }
+
+        $hasil->loadCount(['berkasMedia as jumlah_foto']);
+        $hasil->loadMissing('petugas');
+
+        return response()->json([
+            'message' => 'Draf hasil inspeksi berhasil disimpan.',
+            'data' => $this->detailHasil($hasil),
+        ]);
+    }
+
+    /**
+     * Lampirkan foto bukti pada draf hasil inspeksi.
+     *
+     * Respons hanya memuat metadata aman; kunci penyimpanan, nama berkas asli,
+     * dan checksum tidak pernah dikirim ke klien.
+     */
+    public function unggahFoto(UnggahFotoHasilInspeksiRequest $request, TugasInspeksi $tugas): JsonResponse
+    {
+        /** @var Pengguna $petugas */
+        $petugas = $request->user();
+
+        try {
+            $mediaBaru = $this->service->lampirkanFoto(
+                $tugas,
+                $petugas,
+                $request->file('foto', []),
+            );
+        } catch (HasilInspeksiTerkunciException $exception) {
+            return $this->galatTerkunci($exception);
+        } catch (InvalidArgumentException $exception) {
+            return $this->galatValidasi($exception);
+        }
+
+        $hasil = $this->hasilTerbaruDenganJumlahFoto($tugas);
+
+        return response()->json([
+            'message' => 'Foto hasil inspeksi berhasil dilampirkan.',
+            'data' => array_map(
+                fn (BerkasMedia $media) => $this->ringkasMedia($media),
+                $mediaBaru,
+            ),
+            'meta' => [
+                'jumlah_foto' => (int) ($hasil?->jumlah_foto ?? count($mediaBaru)),
+            ],
+        ], 201);
+    }
+
+    /**
+     * Kirim hasil inspeksi DRAFT sehingga menjadi SUBMITTED.
+     *
+     * Tidak ada versi baru yang dibuat. Pengiriman ulang ditolak 409 karena
+     * hasil terbaru sudah tidak DRAFT.
+     */
+    public function kirim(Request $request, TugasInspeksi $tugas): JsonResponse
+    {
+        $petugas = $this->pastikanPetugasPenulis($request->user(), $tugas);
+
+        $hasil = $this->hasilTerbaruDenganJumlahFoto($tugas);
+
+        if (! $hasil instanceof HasilInspeksi) {
+            return response()->json([
+                'message' => 'Belum ada hasil inspeksi yang dapat dikirim; simpan draf terlebih dahulu.',
+            ], 422);
+        }
+
+        // Hindari query relasi ulang saat policy memeriksa tugas pemilik hasil.
+        $hasil->setRelation('tugasInspeksi', $tugas);
+
+        try {
+            Gate::authorize('kirim', $hasil);
+        } catch (AuthorizationException) {
+            // Penugasan sudah dipastikan di atas, sehingga penolakan policy
+            // di sini berarti hasil terbaru sudah tidak berstatus DRAFT.
+            return response()->json([
+                'message' => 'Hasil inspeksi sudah dikirim dan tidak dapat diubah.',
+            ], 409);
+        }
+
+        try {
+            $hasil = $this->service->kirimHasil($tugas, $petugas);
+        } catch (HasilInspeksiTerkunciException $exception) {
+            return $this->galatTerkunci($exception);
+        } catch (InvalidArgumentException $exception) {
+            return $this->galatValidasi($exception);
+        }
+
+        $hasil->loadCount(['berkasMedia as jumlah_foto']);
+        $hasil->loadMissing('petugas');
+
+        return response()->json([
+            'message' => 'Hasil inspeksi berhasil dikirim.',
+            'data' => $this->detailHasil($hasil),
+        ]);
+    }
+
+    /**
      * Hanya Petugas Lapangan aktif atau Pengawas aktif yang boleh membaca.
      */
     private function penggunaPembaca(Request $request): Pengguna
@@ -117,6 +239,58 @@ class TugasInspeksiController extends Controller
         );
 
         return $pengguna;
+    }
+
+    /**
+     * Pastikan pengguna adalah Petugas Lapangan aktif yang ditugaskan.
+     */
+    private function pastikanPetugasPenulis(?Pengguna $pengguna, TugasInspeksi $tugas): Pengguna
+    {
+        abort_unless(
+            $pengguna instanceof Pengguna
+            && $pengguna->isAktif()
+            && $pengguna->isPetugasLapangan()
+            && (int) $tugas->ditugaskan_kepada === (int) $pengguna->pengguna_id,
+            403,
+            'Akses ditolak.',
+        );
+
+        return $pengguna;
+    }
+
+    /**
+     * Ambil hasil terbaru beserta jumlah foto yang terlampir.
+     */
+    private function hasilTerbaruDenganJumlahFoto(TugasInspeksi $tugas): ?HasilInspeksi
+    {
+        return HasilInspeksi::query()
+            ->where('tugas_inspeksi_id', $tugas->tugas_inspeksi_id)
+            ->orderByDesc('nomor_versi')
+            ->orderByDesc('hasil_id')
+            ->withCount(['berkasMedia as jumlah_foto'])
+            ->first();
+    }
+
+    private function galatTerkunci(HasilInspeksiTerkunciException $exception): JsonResponse
+    {
+        return response()->json(['message' => $exception->getMessage()], 409);
+    }
+
+    private function galatValidasi(InvalidArgumentException $exception): JsonResponse
+    {
+        return response()->json(['message' => $exception->getMessage()], 422);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function ringkasMedia(BerkasMedia $media): array
+    {
+        return [
+            'berkas_media_id' => $media->berkas_media_id,
+            'tipe_mime' => $media->tipe_mime,
+            'ukuran_file_byte' => (int) $media->ukuran_file_byte,
+        ];
     }
 
     /**

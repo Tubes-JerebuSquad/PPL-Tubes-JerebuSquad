@@ -16,4 +16,16 @@ Route::middleware('auth')
         Route::get('/tugas/{tugas}/hasil', [TugasInspeksiController::class, 'hasil'])
             ->whereNumber('tugas')
             ->name('tugas.hasil');
+
+        Route::post('/tugas/{tugas}/draf', [TugasInspeksiController::class, 'simpanDraf'])
+            ->whereNumber('tugas')
+            ->name('tugas.draf');
+
+        Route::post('/tugas/{tugas}/foto', [TugasInspeksiController::class, 'unggahFoto'])
+            ->whereNumber('tugas')
+            ->name('tugas.foto');
+
+        Route::post('/tugas/{tugas}/kirim', [TugasInspeksiController::class, 'kirim'])
+            ->whereNumber('tugas')
+            ->name('tugas.kirim');
     });
