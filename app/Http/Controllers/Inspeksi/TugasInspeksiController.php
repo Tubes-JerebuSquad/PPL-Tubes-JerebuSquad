@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Inspeksi;
 
 use App\Enums\KelasKeyakinan;
+use App\Enums\StatusHasilInspeksi;
 use App\Exceptions\HasilInspeksiTerkunciException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inspeksi\SimpanDrafHasilInspeksiRequest;
@@ -16,6 +17,7 @@ use App\Services\HasilInspeksiService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -114,10 +116,23 @@ class TugasInspeksiController extends Controller
 
         $tugas->load(['laporan', 'petugas', 'pemberiTugas']);
 
+        $hasilTerbaru = $riwayat->first();
+        $draf = $hasilTerbaru?->statusHasilEnum() === StatusHasilInspeksi::DRAFT
+            ? $hasilTerbaru
+            : null;
+
+        // Form draf hanya untuk Petugas Lapangan aktif yang ditugaskan dan
+        // masih memiliki izin create/update menurut policy.
+        $bolehSimpanDraf = $draf instanceof HasilInspeksi
+            ? Gate::allows('update', $draf)
+            : Gate::allows('create', [HasilInspeksi::class, $tugas]);
+
         return view('inspeksi.tugas.show', [
             'tugas' => $tugas,
             'riwayat' => $riwayat,
-            'hasilTerbaru' => $riwayat->first(),
+            'hasilTerbaru' => $hasilTerbaru,
+            'draf' => $draf,
+            'bolehSimpanDraf' => $bolehSimpanDraf,
         ]);
     }
 
@@ -207,8 +222,11 @@ class TugasInspeksiController extends Controller
      *
      * Otorisasi penugasan ditangani FormRequest; aturan status (DRAFT vs
      * SUBMITTED) tetap diperiksa ulang oleh service sebagai lapisan pengaman.
+     *
+     * Permintaan JSON mempertahankan kontrak lama. Permintaan HTML dari form
+     * diarahkan kembali ke halaman detail dengan flash message atau error.
      */
-    public function simpanDraf(SimpanDrafHasilInspeksiRequest $request, TugasInspeksi $tugas): JsonResponse
+    public function simpanDraf(SimpanDrafHasilInspeksiRequest $request, TugasInspeksi $tugas): JsonResponse|RedirectResponse
     {
         /** @var Pengguna $petugas */
         $petugas = $request->user();
@@ -216,18 +234,28 @@ class TugasInspeksiController extends Controller
         try {
             $hasil = $this->service->simpanDraf($tugas, $petugas, $request->validated());
         } catch (HasilInspeksiTerkunciException $exception) {
-            return $this->galatTerkunci($exception);
+            return $request->expectsJson()
+                ? $this->galatTerkunci($exception)
+                : back()->withErrors(['draf' => $exception->getMessage()])->withInput();
         } catch (InvalidArgumentException $exception) {
-            return $this->galatValidasi($exception);
+            return $request->expectsJson()
+                ? $this->galatValidasi($exception)
+                : back()->withErrors(['draf' => $exception->getMessage()])->withInput();
         }
 
-        $hasil->loadCount(['berkasMedia as jumlah_foto']);
-        $hasil->loadMissing('petugas');
+        if ($request->expectsJson()) {
+            $hasil->loadCount(['berkasMedia as jumlah_foto']);
+            $hasil->loadMissing('petugas');
 
-        return response()->json([
-            'message' => 'Draf hasil inspeksi berhasil disimpan.',
-            'data' => $this->detailHasil($hasil),
-        ]);
+            return response()->json([
+                'message' => 'Draf hasil inspeksi berhasil disimpan.',
+                'data' => $this->detailHasil($hasil),
+            ]);
+        }
+
+        return redirect()
+            ->route('inspeksi.tugas.show', $tugas)
+            ->with('status', 'Draf hasil inspeksi berhasil disimpan.');
     }
 
     /**

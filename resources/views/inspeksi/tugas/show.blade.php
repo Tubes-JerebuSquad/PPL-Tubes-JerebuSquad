@@ -118,6 +118,10 @@
                     </dl>
                 </x-ui.card>
 
+                @if ($bolehSimpanDraf)
+                    @include('inspeksi.tugas._form-draf')
+                @endif
+
                 <x-ui.card class="p-6">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
