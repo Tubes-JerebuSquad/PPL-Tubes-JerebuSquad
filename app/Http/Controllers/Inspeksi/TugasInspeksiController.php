@@ -79,22 +79,45 @@ class TugasInspeksiController extends Controller
 
     /**
      * Detail tugas inspeksi beserta ringkasan hasil terbaru.
+     *
+     * Permintaan JSON tetap memakai kontrak Tahap 3C-1; permintaan HTML
+     * menampilkan halaman detail beserta riwayat versi hasil inspeksi.
      */
-    public function show(TugasInspeksi $tugas): JsonResponse
+    public function show(Request $request, TugasInspeksi $tugas): JsonResponse|View
     {
         Gate::authorize('view', $tugas);
 
-        $tugas->load(['laporan', 'petugas', 'pemberiTugas', 'hasilTerbaru']);
+        if ($request->expectsJson()) {
+            $tugas->load(['laporan', 'petugas', 'pemberiTugas', 'hasilTerbaru']);
 
-        return response()->json([
-            'data' => array_merge($this->ringkasTugas($tugas), [
-                'instruksi' => $tugas->instruksi,
-                'laporan' => $this->detailLaporan($tugas->laporan),
-                'pemberi_tugas' => $this->ringkasPengguna($tugas->pemberiTugas),
-                'hasil_terbaru' => $tugas->hasilTerbaru instanceof HasilInspeksi
-                    ? $this->ringkasHasil($tugas->hasilTerbaru)
-                    : null,
-            ]),
+            return response()->json([
+                'data' => array_merge($this->ringkasTugas($tugas), [
+                    'instruksi' => $tugas->instruksi,
+                    'laporan' => $this->detailLaporan($tugas->laporan),
+                    'pemberi_tugas' => $this->ringkasPengguna($tugas->pemberiTugas),
+                    'hasil_terbaru' => $tugas->hasilTerbaru instanceof HasilInspeksi
+                        ? $this->ringkasHasil($tugas->hasilTerbaru)
+                        : null,
+                ]),
+            ]);
+        }
+
+        $riwayat = $tugas->hasilInspeksi()
+            ->with(['petugas:pengguna_id,nama_lengkap', 'berkasMedia'])
+            ->withCount(['berkasMedia as jumlah_foto'])
+            ->get();
+
+        // Hindari query ulang relasi tugas saat policy media diperiksa di Blade.
+        $riwayat->each(
+            fn (HasilInspeksi $hasil) => $hasil->setRelation('tugasInspeksi', $tugas),
+        );
+
+        $tugas->load(['laporan', 'petugas', 'pemberiTugas']);
+
+        return view('inspeksi.tugas.show', [
+            'tugas' => $tugas,
+            'riwayat' => $riwayat,
+            'hasilTerbaru' => $riwayat->first(),
         ]);
     }
 
