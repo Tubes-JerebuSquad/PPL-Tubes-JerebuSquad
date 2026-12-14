@@ -131,6 +131,10 @@ class TugasInspeksiController extends Controller
         $bolehUnggahFoto = $hasilTerbaru instanceof HasilInspeksi
             && Gate::allows('lampirkanFoto', $hasilTerbaru);
 
+        // Kirim hasil mengikuti status DRAFT dan izin kirim.
+        $bolehKirimHasil = $hasilTerbaru instanceof HasilInspeksi
+            && Gate::allows('kirim', $hasilTerbaru);
+
         return view('inspeksi.tugas.show', [
             'tugas' => $tugas,
             'riwayat' => $riwayat,
@@ -138,6 +142,7 @@ class TugasInspeksiController extends Controller
             'draf' => $draf,
             'bolehSimpanDraf' => $bolehSimpanDraf,
             'bolehUnggahFoto' => $bolehUnggahFoto,
+            'bolehKirimHasil' => $bolehKirimHasil,
         ]);
     }
 
@@ -316,19 +321,25 @@ class TugasInspeksiController extends Controller
     /**
      * Kirim hasil inspeksi DRAFT sehingga menjadi SUBMITTED.
      *
-     * Tidak ada versi baru yang dibuat. Pengiriman ulang ditolak 409 karena
+     * Tidak ada versi baru yang dibuat. Pengiriman ulang ditolak karena
      * hasil terbaru sudah tidak DRAFT.
+     *
+     * Permintaan JSON mempertahankan kontrak lama (409/422). Permintaan HTML
+     * dari form diarahkan kembali ke halaman detail dengan flash message atau
+     * error.
      */
-    public function kirim(Request $request, TugasInspeksi $tugas): JsonResponse
+    public function kirim(Request $request, TugasInspeksi $tugas): JsonResponse|RedirectResponse
     {
         $petugas = $this->pastikanPetugasPenulis($request->user(), $tugas);
 
         $hasil = $this->hasilTerbaruDenganJumlahFoto($tugas);
 
         if (! $hasil instanceof HasilInspeksi) {
-            return response()->json([
-                'message' => 'Belum ada hasil inspeksi yang dapat dikirim; simpan draf terlebih dahulu.',
-            ], 422);
+            $pesan = 'Belum ada hasil inspeksi yang dapat dikirim; simpan draf terlebih dahulu.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $pesan], 422)
+                : back()->withErrors(['kirim' => $pesan]);
         }
 
         // Hindari query relasi ulang saat policy memeriksa tugas pemilik hasil.
@@ -339,17 +350,29 @@ class TugasInspeksiController extends Controller
         } catch (AuthorizationException) {
             // Penugasan sudah dipastikan di atas, sehingga penolakan policy
             // di sini berarti hasil terbaru sudah tidak berstatus DRAFT.
-            return response()->json([
-                'message' => 'Hasil inspeksi sudah dikirim dan tidak dapat diubah.',
-            ], 409);
+            $pesan = 'Hasil inspeksi sudah dikirim dan tidak dapat diubah.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $pesan], 409)
+                : back()->withErrors(['kirim' => $pesan]);
         }
 
         try {
             $hasil = $this->service->kirimHasil($tugas, $petugas);
         } catch (HasilInspeksiTerkunciException $exception) {
-            return $this->galatTerkunci($exception);
+            return $request->expectsJson()
+                ? $this->galatTerkunci($exception)
+                : back()->withErrors(['kirim' => $exception->getMessage()]);
         } catch (InvalidArgumentException $exception) {
-            return $this->galatValidasi($exception);
+            return $request->expectsJson()
+                ? $this->galatValidasi($exception)
+                : back()->withErrors(['kirim' => $exception->getMessage()]);
+        }
+
+        if (! $request->expectsJson()) {
+            return redirect()
+                ->route('inspeksi.tugas.show', $tugas)
+                ->with('status', 'Hasil inspeksi berhasil dikirim.');
         }
 
         $hasil->loadCount(['berkasMedia as jumlah_foto']);
