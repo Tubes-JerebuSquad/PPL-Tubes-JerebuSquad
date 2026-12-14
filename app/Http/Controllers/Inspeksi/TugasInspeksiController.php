@@ -127,12 +127,17 @@ class TugasInspeksiController extends Controller
             ? Gate::allows('update', $draf)
             : Gate::allows('create', [HasilInspeksi::class, $tugas]);
 
+        // Unggah foto mengikuti status DRAFT dan izin lampirkanFoto.
+        $bolehUnggahFoto = $hasilTerbaru instanceof HasilInspeksi
+            && Gate::allows('lampirkanFoto', $hasilTerbaru);
+
         return view('inspeksi.tugas.show', [
             'tugas' => $tugas,
             'riwayat' => $riwayat,
             'hasilTerbaru' => $hasilTerbaru,
             'draf' => $draf,
             'bolehSimpanDraf' => $bolehSimpanDraf,
+            'bolehUnggahFoto' => $bolehUnggahFoto,
         ]);
     }
 
@@ -263,8 +268,11 @@ class TugasInspeksiController extends Controller
      *
      * Respons hanya memuat metadata aman; kunci penyimpanan, nama berkas asli,
      * dan checksum tidak pernah dikirim ke klien.
+     *
+     * Permintaan JSON mempertahankan kontrak lama. Permintaan HTML dari form
+     * diarahkan kembali ke halaman detail dengan flash message atau error.
      */
-    public function unggahFoto(UnggahFotoHasilInspeksiRequest $request, TugasInspeksi $tugas): JsonResponse
+    public function unggahFoto(UnggahFotoHasilInspeksiRequest $request, TugasInspeksi $tugas): JsonResponse|RedirectResponse
     {
         /** @var Pengguna $petugas */
         $petugas = $request->user();
@@ -276,9 +284,19 @@ class TugasInspeksiController extends Controller
                 $request->file('foto', []),
             );
         } catch (HasilInspeksiTerkunciException $exception) {
-            return $this->galatTerkunci($exception);
+            return $request->expectsJson()
+                ? $this->galatTerkunci($exception)
+                : back()->withErrors(['foto' => $exception->getMessage()])->withInput();
         } catch (InvalidArgumentException $exception) {
-            return $this->galatValidasi($exception);
+            return $request->expectsJson()
+                ? $this->galatValidasi($exception)
+                : back()->withErrors(['foto' => $exception->getMessage()])->withInput();
+        }
+
+        if (! $request->expectsJson()) {
+            return redirect()
+                ->route('inspeksi.tugas.show', $tugas)
+                ->with('status', count($mediaBaru).' foto bukti inspeksi berhasil dilampirkan.');
         }
 
         $hasil = $this->hasilTerbaruDenganJumlahFoto($tugas);

@@ -27,12 +27,6 @@
         <x-ui.badge variant="warning">Draf</x-ui.badge>
     </div>
 
-    @if (session('status'))
-        <div class="mt-4 rounded-xl border border-rimba-500/30 bg-rimba-50 px-4 py-3 text-sm font-medium text-rimba-700" role="status">
-            {{ session('status') }}
-        </div>
-    @endif
-
     @error('draf')
         <div class="mt-4 rounded-xl border border-danger-ink/20 bg-danger-soft px-4 py-3 text-sm font-medium text-danger-ink" role="alert">
             {{ $message }}

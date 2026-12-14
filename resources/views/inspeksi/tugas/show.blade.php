@@ -238,6 +238,8 @@
                     @endif
                 </x-ui.card>
 
+                @include('inspeksi.tugas._form-foto')
+
                 <x-ui.card class="overflow-hidden">
                     <div class="border-b border-line px-6 py-4">
                         <h2 class="text-lg font-semibold text-ink-900">Riwayat Versi Hasil</h2>
