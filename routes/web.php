@@ -22,9 +22,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [DaftarController::class, 'store'])->middleware('throttle:5,1');
 });
 
-// Peta Interaktif Multi-Layer (PBI-04 / FR-04) - Terbuka untuk seluruh peran & publik
+// Peta Interaktif Multi-Layer (PBI-04 / FR-04 & PBI-06) - Terbuka untuk seluruh peran & publik
 Route::get('/peta', [PetaInteraktifController::class, 'index'])->name('peta.index');
 Route::get('/peta-interaktif', [PetaInteraktifController::class, 'index'])->name('peta.interaktif');
+Route::get('/peta/titik-panas', [PetaInteraktifController::class, 'titikPanas'])->name('peta.titik-panas');
 
 // Rute yang membutuhkan autentikasi
 Route::middleware('auth')->group(function () {
@@ -40,6 +41,7 @@ Route::middleware('auth')->group(function () {
     // Dashboard Peran Pengawas
     Route::prefix('pengawas')->name('pengawas.')->group(function () {
         Route::get('/dashboard', [PengawasDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/ekspor', [\App\Http\Controllers\Pengawas\EksporLaporanController::class, 'unduh'])->name('dashboard.ekspor');
     });
 
     // Dashboard Peran Petugas Lapangan

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusKebaruan;
 use App\Enums\StatusKualitas;
 use Database\Factories\SumberDataFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -90,7 +91,7 @@ class SumberData extends Model
      */
     protected $attributes = [
         'is_aktif' => false,
-        'status_kebaruan' => 'UNKNOWN',
+        'status_kebaruan' => StatusKebaruan::UNKNOWN->value,
     ];
 
     /**
@@ -105,6 +106,7 @@ class SumberData extends Model
             'interval_penyegaran_jam' => 'integer',
             'is_aktif' => 'boolean',
             'status_kualitas' => StatusKualitas::class,
+            'status_kebaruan' => StatusKebaruan::class,
         ];
     }
 
@@ -147,6 +149,45 @@ class SumberData extends Model
     {
         return $this->hasMany(BatasKawasan::class, 'sumber_id', 'sumber_id')
             ->orderByDesc('batas_kawasan.dibuat_pada');
+    }
+
+    /**
+     * @return HasMany<TitikPanas, $this>
+     */
+    public function titikPanas(): HasMany
+    {
+        return $this->hasMany(TitikPanas::class, 'sumber_id', 'sumber_id')
+            ->orderByDesc('titik_panas.terdeteksi_pada')
+            ->orderByDesc('titik_panas.titik_panas_id');
+    }
+
+    public function statusKebaruanEnum(): StatusKebaruan
+    {
+        if ($this->status_kebaruan instanceof StatusKebaruan) {
+            return $this->status_kebaruan;
+        }
+
+        return StatusKebaruan::fromString($this->status_kebaruan);
+    }
+
+    /**
+     * Periksa apakah selisih waktu sejak terakhir_diambil_pada telah melewati interval penyegaran.
+     */
+    public function perluKonfirmasiKebaruan(): bool
+    {
+        if ($this->interval_penyegaran_jam === null || $this->interval_penyegaran_jam < 1) {
+            return false;
+        }
+
+        if ($this->terakhir_diambil_pada === null) {
+            return false;
+        }
+
+        return $this->terakhir_diambil_pada
+            ->copy()
+            ->utc()
+            ->addHours($this->interval_penyegaran_jam)
+            ->isPast();
     }
 
     public function scopeAktif(Builder $query): Builder
