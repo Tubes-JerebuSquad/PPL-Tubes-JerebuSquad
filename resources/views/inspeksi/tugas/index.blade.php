@@ -7,7 +7,7 @@
     <div class="space-y-6">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-rimba-600">PBI-12 · Inspeksi Lapangan</p>
+                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-rimba-600">Inspeksi Lapangan</p>
                 <h1 class="mt-2 text-2xl font-bold tracking-tight text-ink-900">Daftar Tugas Inspeksi</h1>
                 <p class="mt-2 max-w-2xl text-sm text-ink-500">
                     Tinjau surat tugas inspeksi yang dapat Anda akses, lengkap dengan ringkasan laporan,
