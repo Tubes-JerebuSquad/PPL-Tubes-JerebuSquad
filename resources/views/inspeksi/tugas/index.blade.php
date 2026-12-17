@@ -25,8 +25,7 @@
             <div class="border-b border-line px-5 py-4">
                 <h2 class="text-base font-semibold text-ink-900">Tugas yang Dapat Anda Akses</h2>
                 <p class="mt-0.5 text-xs text-ink-400">
-                    Daftar sudah dibatasi sesuai peran dan penugasan Anda. Halaman ini hanya untuk membaca;
-                    tindakan lapangan tersedia pada tahap berikutnya.
+                    Daftar sudah dibatasi sesuai peran dan penugasan Anda. Pilih detail tugas untuk melihat informasi penugasan, mengisi hasil inspeksi, dan mengunggah foto bukti lapangan.
                 </p>
             </div>
 

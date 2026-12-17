@@ -16,6 +16,17 @@ class InspeksiDaftarHtmlTest extends TestCase
 
     private ?Pengguna $pelapor = null;
 
+    public function test_halaman_daftar_menampilkan_petunjuk_aksi_lapangan_terbaru(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+
+        $respons = $this->actingAs($petugas)->get('/inspeksi/tugas');
+
+        $respons->assertOk()
+            ->assertSee('Pilih detail tugas untuk melihat informasi penugasan, mengisi hasil inspeksi, dan mengunggah foto bukti lapangan.')
+            ->assertDontSee('tindakan lapangan tersedia pada tahap berikutnya');
+    }
+
     public function test_petugas_dapat_membuka_halaman_daftar_beserta_informasi_tugas(): void
     {
         $petugas = $this->pengguna('Petugas Lapangan');
