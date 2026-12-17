@@ -25,7 +25,7 @@
             <div class="border-b border-line px-5 py-4">
                 <h2 class="text-base font-semibold text-ink-900">Tugas yang Dapat Anda Akses</h2>
                 <p class="mt-0.5 text-xs text-ink-400">
-                    Daftar sudah dibatasi sesuai peran dan penugasan Anda. Pilih detail tugas untuk melihat informasi penugasan, mengisi hasil inspeksi, dan mengunggah foto bukti lapangan.
+                    Daftar sudah dibatasi sesuai peran dan penugasan Anda. Pilih detail tugas untuk membaca informasi penugasan, hasil terbaru, foto bukti, dan riwayat inspeksi. Pengisian hasil dilakukan melalui menu Input Hasil Lapangan.
                 </p>
             </div>
 
@@ -114,9 +114,9 @@
                                     </td>
                                     <td class="px-4 py-3 align-middle">
                                         {{ $tugas->tenggat_waktu?->translatedFormat('d M Y') ?? '—' }}
-                                        @if ($tugas->prioritas)
-                                            <div class="mt-1 text-xs text-ink-400">Prioritas {{ $tugas->prioritas }}</div>
-                                        @endif
+                                        <div class="mt-1">
+                                            <x-ui.prioritas :nilai="$tugas->prioritas" />
+                                        </div>
                                     </td>
                                     <td class="px-4 py-3 text-right align-middle">
                                         <a href="{{ route('inspeksi.tugas.show', $tugas) }}" class="btn-secondary whitespace-nowrap">

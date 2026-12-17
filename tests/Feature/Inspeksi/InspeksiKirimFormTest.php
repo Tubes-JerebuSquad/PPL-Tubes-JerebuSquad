@@ -35,7 +35,7 @@ class InspeksiKirimFormTest extends TestCase
         $tugas = $this->tugas($petugas, $this->laporan('LAP-KIRIM-001'));
         $this->hasilDraf($tugas);
 
-        $respons = $this->actingAs($petugas)->get($this->tampil($tugas));
+        $respons = $this->actingAs($petugas)->get($this->form($tugas));
 
         $respons->assertOk();
         $respons->assertViewHas('bolehKirimHasil', true);
@@ -54,7 +54,7 @@ class InspeksiKirimFormTest extends TestCase
         $this->hasilDraf($tugas);
 
         $html = (string) $this->actingAs($petugas)
-            ->get($this->tampil($tugas))
+            ->get($this->form($tugas))
             ->assertOk()
             ->getContent();
 
@@ -77,10 +77,13 @@ class InspeksiKirimFormTest extends TestCase
             'status_hasil' => HasilInspeksi::STATUS_SUBMITTED,
         ]);
 
+        $this->actingAs($petugas)
+            ->get($this->form($tugas))
+            ->assertForbidden();
+
         $respons = $this->actingAs($petugas)->get($this->tampil($tugas));
 
         $respons->assertOk();
-        $respons->assertViewHas('bolehKirimHasil', false);
         $respons->assertDontSee('Kirim Hasil Inspeksi');
         $respons->assertDontSee(route('inspeksi.tugas.kirim', $tugas), false);
         $respons->assertDontSee(self::PESAN_KONFIRMASI, false);
@@ -92,19 +95,27 @@ class InspeksiKirimFormTest extends TestCase
         $tugas = $this->tugas($petugas, $this->laporan('LAP-KIRIM-TOLAK'));
         $this->hasilDraf($tugas);
         $urlKirim = route('inspeksi.tugas.kirim', $tugas);
+        $urlForm = $this->form($tugas);
+        $pengawas = $this->pengguna('Pengawas');
 
-        $respons = $this->actingAs($this->pengguna('Pengawas'))
+        $respons = $this->actingAs($pengawas)
             ->get($this->tampil($tugas));
 
         $respons->assertOk();
-        $respons->assertViewHas('bolehKirimHasil', false);
         $respons->assertDontSee('Kirim Hasil Inspeksi');
         $respons->assertDontSee(self::PESAN_KONFIRMASI, false);
 
+        $this->actingAs($pengawas)
+            ->get($urlForm)
+            ->assertForbidden();
+
         // Petugas lain, petugas nonaktif, dan peran lain tidak boleh membuka
-        // halaman detail, sehingga tombol kirim tidak mungkin terlihat.
+        // halaman detail maupun formulir, sehingga tombol kirim tidak mungkin terlihat.
         $this->actingAs($this->pengguna('Petugas Lapangan'))
             ->get($this->tampil($tugas))
+            ->assertForbidden();
+        $this->actingAs($this->pengguna('Petugas Lapangan'))
+            ->get($urlForm)
             ->assertForbidden();
 
         $petugasNonaktif = $this->pengguna('Petugas Lapangan', aktif: false);
@@ -114,13 +125,19 @@ class InspeksiKirimFormTest extends TestCase
         $this->actingAs($petugasNonaktif)
             ->get($this->tampil($tugasNonaktif))
             ->assertForbidden();
+        $this->actingAs($petugasNonaktif)
+            ->get($this->form($tugasNonaktif))
+            ->assertForbidden();
 
         $this->actingAs($this->pengguna('Admin'))
             ->get($this->tampil($tugas))
             ->assertForbidden();
+        $this->actingAs($this->pengguna('Admin'))
+            ->get($urlForm)
+            ->assertForbidden();
 
-        $this->actingAs($this->pengguna('Pengawas'))
-            ->from($this->tampil($tugas))
+        $this->actingAs($pengawas)
+            ->from($urlForm)
             ->post($urlKirim)
             ->assertForbidden();
 
@@ -137,10 +154,11 @@ class InspeksiKirimFormTest extends TestCase
         $hasil = $this->hasilDraf($tugas, [
             'temuan' => 'Ditemukan bekas pembakaran selebar dua meter.',
         ]);
+        $form = $this->form($tugas);
         $tampil = $this->tampil($tugas);
 
         $respons = $this->actingAs($petugas)
-            ->from($tampil)
+            ->from($form)
             ->post(route('inspeksi.tugas.kirim', $tugas));
 
         $respons->assertRedirect($tampil);
@@ -159,9 +177,6 @@ class InspeksiKirimFormTest extends TestCase
         $halaman = $this->actingAs($petugas)->get($tampil);
 
         $halaman->assertOk();
-        $halaman->assertViewHas('bolehKirimHasil', false);
-        $halaman->assertViewHas('bolehSimpanDraf', false);
-        $halaman->assertViewHas('bolehUnggahFoto', false);
         $halaman->assertSee('Hasil inspeksi berhasil dikirim.');
         $halaman->assertSee('Ditemukan bekas pembakaran selebar dua meter.');
         $halaman->assertSee('Sudah Dikirim');
@@ -171,6 +186,8 @@ class InspeksiKirimFormTest extends TestCase
         $halaman->assertDontSee(route('inspeksi.tugas.draf', $tugas), false);
         $halaman->assertDontSee(route('inspeksi.tugas.foto', $tugas), false);
         $halaman->assertDontSee(route('inspeksi.tugas.kirim', $tugas), false);
+
+        $this->actingAs($petugas)->get($form)->assertForbidden();
     }
 
     public function test_setelah_submitted_seluruh_form_tulis_tersembunyi_tetapi_data_dan_foto_tetap_terlihat(): void
@@ -186,7 +203,7 @@ class InspeksiKirimFormTest extends TestCase
         $hasil->berkasMedia()->attach($media->berkas_media_id, ['urutan_tampilan' => 1]);
 
         $this->actingAs($petugas)
-            ->from($this->tampil($tugas))
+            ->from($this->form($tugas))
             ->post(route('inspeksi.tugas.kirim', $tugas))
             ->assertRedirect($this->tampil($tugas));
 
@@ -194,13 +211,16 @@ class InspeksiKirimFormTest extends TestCase
             ->get($this->tampil($tugas))
             ->assertOk();
 
-        $halaman->assertViewHas('draf', null);
         $halaman->assertDontSee('Buat Draf Hasil Inspeksi');
         $halaman->assertDontSee('Perbarui Draf Hasil Inspeksi');
         $halaman->assertDontSee('Unggah Foto Bukti Inspeksi');
         $halaman->assertDontSee('Kirim Hasil Inspeksi');
         $halaman->assertSee($hasil->temuan);
         $halaman->assertSee(route('inspeksi.tugas.hasil.media', [$tugas, $hasil, $media]), false);
+
+        $this->actingAs($petugas)
+            ->get($this->form($tugas))
+            ->assertForbidden();
 
         $this->actingAs($this->pengguna('Pengawas'))
             ->get($this->tampil($tugas))
@@ -218,7 +238,7 @@ class InspeksiKirimFormTest extends TestCase
         $tampil = $this->tampil($tugas);
         $urlKirim = route('inspeksi.tugas.kirim', $tugas);
 
-        $this->actingAs($petugas)->from($tampil)->post($urlKirim)
+        $this->actingAs($petugas)->from($this->form($tugas))->post($urlKirim)
             ->assertRedirect($tampil);
 
         $respons = $this->actingAs($petugas)->from($tampil)->post($urlKirim);
@@ -246,7 +266,7 @@ class InspeksiKirimFormTest extends TestCase
     {
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-KIRIM-KOSONG'));
-        $tampil = $this->tampil($tugas);
+        $tampil = $this->form($tugas);
 
         $respons = $this->actingAs($petugas)
             ->from($tampil)
@@ -272,7 +292,7 @@ class InspeksiKirimFormTest extends TestCase
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-KIRIM-TIDAK-LENGKAP'));
         $this->hasilDraf($tugas, ['temuan' => '   ']);
-        $tampil = $this->tampil($tugas);
+        $tampil = $this->form($tugas);
 
         $respons = $this->actingAs($petugas)
             ->from($tampil)
@@ -342,7 +362,7 @@ class InspeksiKirimFormTest extends TestCase
             ->count();
 
         $this->actingAs($petugas)
-            ->from($this->tampil($tugas))
+            ->from($this->form($tugas))
             ->post(route('inspeksi.tugas.kirim', $tugas))
             ->assertRedirect($this->tampil($tugas));
 
@@ -356,6 +376,11 @@ class InspeksiKirimFormTest extends TestCase
             $peristiwaAwal,
             DB::table('peristiwa_laporan')->where('laporan_id', $laporan->laporan_id)->count(),
         );
+    }
+
+    private function form(TugasInspeksi $tugas): string
+    {
+        return route('inspeksi.tugas.form', $tugas);
     }
 
     private function tampil(TugasInspeksi $tugas): string

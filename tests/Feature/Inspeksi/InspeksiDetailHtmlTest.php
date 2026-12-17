@@ -66,11 +66,70 @@ class InspeksiDetailHtmlTest extends TestCase
         $respons->assertSee('1 foto');
         $respons->assertSee(number_format((float) $koordinat['latitude'], 6));
         $respons->assertSee(number_format((float) $koordinat['longitude'], 6));
-        $respons->assertSee(
-            route('inspeksi.tugas.hasil.media', [$tugas, $hasil, $media]),
-            false,
-        );
+        $urlMedia = route('inspeksi.tugas.hasil.media', [$tugas, $hasil, $media]);
+
+        $respons->assertSee($urlMedia, false);
+        $respons->assertSee('id="lightbox-foto"', false);
+        $respons->assertSee('data-lightbox-src="'.$urlMedia.'"', false);
+        $respons->assertSee('aria-label="Tutup pratinjau"', false);
+        $respons->assertSee('object-contain', false);
+        $respons->assertSee('dialog.showModal()', false);
+        $respons->assertDontSee('target="_blank"', false);
         $respons->assertSee('Kembali ke Daftar Tugas');
+    }
+
+    public function test_detail_tugas_read_only_tanpa_form_input(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugasTanpaHasil = $this->tugas($petugas, $this->laporan('LAP-READONLY-KOSONG'));
+        $tugasDraf = $this->tugas($petugas, $this->laporan('LAP-READONLY-DRAF'));
+        $this->hasil($tugasDraf, 1, HasilInspeksi::STATUS_DRAFT, [
+            'temuan' => 'Temuan pada draf yang tetap hanya bisa dibaca di halaman detail.',
+        ]);
+
+        foreach ([$tugasTanpaHasil, $tugasDraf] as $tugas) {
+            $respons = $this->actingAs($petugas)
+                ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+
+            $respons->assertOk();
+            $respons->assertViewIs('inspeksi.tugas.show');
+            $respons->assertDontSee('Buat Draf Hasil Inspeksi');
+            $respons->assertDontSee('Perbarui Draf Hasil Inspeksi');
+            $respons->assertDontSee('Unggah Foto Bukti Inspeksi');
+            $respons->assertDontSee('Kirim Hasil Inspeksi');
+            $respons->assertDontSee('name="temuan"', false);
+            $respons->assertDontSee('name="foto[]"', false);
+            $respons->assertDontSee(route('inspeksi.tugas.draf', $tugas), false);
+            $respons->assertDontSee(route('inspeksi.tugas.foto', $tugas), false);
+            $respons->assertDontSee(route('inspeksi.tugas.kirim', $tugas), false);
+        }
+
+        $responsDraf = $this->actingAs($petugas)
+            ->get('/inspeksi/tugas/'.$tugasDraf->tugas_inspeksi_id);
+
+        $responsDraf->assertSee('Temuan pada draf yang tetap hanya bisa dibaca di halaman detail.');
+        $responsDraf->assertSee('Draf');
+    }
+
+    public function test_lampiran_non_foto_tetap_dibuka_di_tab_baru(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugas($petugas, $this->laporan('LAP-NONFOTO'));
+        $hasil = $this->hasil($tugas, 1, HasilInspeksi::STATUS_SUBMITTED);
+        $media = $this->mediaTerlampir($hasil, $petugas, [
+            'tipe_mime' => 'application/pdf',
+            'nama_file_asli' => 'dokumen.pdf',
+        ]);
+        $urlMedia = route('inspeksi.tugas.hasil.media', [$tugas, $hasil, $media]);
+
+        $respons = $this->actingAs($petugas)
+            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+
+        $respons->assertOk();
+        $respons->assertSee('Buka lampiran');
+        $respons->assertSee('href="'.$urlMedia.'"', false);
+        $respons->assertSee('target="_blank"', false);
+        $respons->assertDontSee('data-lightbox-src="'.$urlMedia.'"', false);
     }
 
     public function test_riwayat_versi_tampil_dengan_versi_terbaru_lebih_dulu(): void

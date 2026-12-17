@@ -23,11 +23,14 @@ class InspeksiDrafFormTest extends TestCase
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-001'));
 
         $respons = $this->actingAs($petugas)
-            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+            ->get(route('inspeksi.tugas.form', $tugas));
 
         $respons->assertOk();
+        $respons->assertViewIs('inspeksi.tugas.form');
         $respons->assertViewHas('draf', null);
         $respons->assertViewHas('bolehSimpanDraf', true);
+        $respons->assertSee('Ringkasan Tugas');
+        $respons->assertSee('LAP-FORM-001');
         $respons->assertSee('Buat Draf Hasil Inspeksi');
         $respons->assertSee('name="temuan"', false);
         $respons->assertSee('name="kelas_keyakinan"', false);
@@ -44,6 +47,8 @@ class InspeksiDrafFormTest extends TestCase
         $respons->assertSee('Terkonfirmasi');
         $respons->assertSee('Tidak Terbukti');
         $respons->assertSee('action="'.route('inspeksi.tugas.draf', $tugas).'"', false);
+        $respons->assertSee(route('inspeksi.tugas.show', $tugas), false);
+        $respons->assertSee(route('inspeksi.tugas.isi'), false);
     }
 
     public function test_tugas_tanpa_hasil_menampilkan_form_kosong(): void
@@ -52,7 +57,7 @@ class InspeksiDrafFormTest extends TestCase
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-KOSONG'));
 
         $respons = $this->actingAs($petugas)
-            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+            ->get(route('inspeksi.tugas.form', $tugas));
 
         $respons->assertOk();
         $respons->assertViewHas('draf', null);
@@ -75,7 +80,7 @@ class InspeksiDrafFormTest extends TestCase
         $koordinat = $hasil->koordinat();
 
         $respons = $this->actingAs($petugas)
-            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+            ->get(route('inspeksi.tugas.form', $tugas));
 
         $respons->assertOk();
         $respons->assertSee('Perbarui Draf Hasil Inspeksi');
@@ -93,7 +98,7 @@ class InspeksiDrafFormTest extends TestCase
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-SIMPAN'));
         $url = route('inspeksi.tugas.draf', $tugas);
-        $tampil = route('inspeksi.tugas.show', $tugas);
+        $tampil = route('inspeksi.tugas.form', $tugas);
 
         $respons = $this->actingAs($petugas)->post($url, $this->dataDraf());
 
@@ -134,7 +139,7 @@ class InspeksiDrafFormTest extends TestCase
     {
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-GALAT'));
-        $tampil = route('inspeksi.tugas.show', $tugas);
+        $tampil = route('inspeksi.tugas.form', $tugas);
 
         $this->actingAs($petugas)->get($tampil)->assertOk();
 
@@ -167,40 +172,44 @@ class InspeksiDrafFormTest extends TestCase
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-TOLAK'));
         $url = route('inspeksi.tugas.draf', $tugas);
+        $urlForm = route('inspeksi.tugas.form', $tugas);
 
-        $this->actingAs($this->pengguna('Pengawas'))
-            ->post($url, $this->dataDraf())
-            ->assertForbidden();
+        $aktor = [
+            $this->pengguna('Pengawas'),
+            $this->pengguna('Petugas Lapangan'),
+            $this->pengguna('Petugas Lapangan', aktif: false),
+            $this->pengguna('Admin'),
+        ];
 
-        $this->actingAs($this->pengguna('Petugas Lapangan'))
-            ->post($url, $this->dataDraf())
-            ->assertForbidden();
-
-        $this->actingAs($this->pengguna('Petugas Lapangan', aktif: false))
-            ->post($url, $this->dataDraf())
-            ->assertForbidden();
-
-        $this->actingAs($this->pengguna('Admin'))
-            ->post($url, $this->dataDraf())
-            ->assertForbidden();
+        foreach ($aktor as $pengguna) {
+            $this->actingAs($pengguna)->get($urlForm)->assertForbidden();
+            $this->actingAs($pengguna)
+                ->post($url, $this->dataDraf())
+                ->assertForbidden();
+        }
 
         $this->assertDatabaseCount('hasil_inspeksi', 0);
     }
 
-    public function test_hasil_submitted_tidak_menampilkan_form(): void
+    public function test_hasil_submitted_tidak_dapat_dibuka_di_form_dan_detail_tetap_read_only(): void
     {
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-TERKUNCI'));
         $this->hasilDraf($tugas, [
             'status_hasil' => HasilInspeksi::STATUS_SUBMITTED,
+            'temuan' => 'Temuan hasil yang sudah dikirim.',
         ]);
+
+        $this->actingAs($petugas)
+            ->get(route('inspeksi.tugas.form', $tugas))
+            ->assertForbidden();
 
         $respons = $this->actingAs($petugas)
             ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
 
         $respons->assertOk();
-        $respons->assertViewHas('draf', null);
-        $respons->assertViewHas('bolehSimpanDraf', false);
+        $respons->assertViewIs('inspeksi.tugas.show');
+        $respons->assertSee('Temuan hasil yang sudah dikirim.');
         $respons->assertDontSee('Buat Draf Hasil Inspeksi');
         $respons->assertDontSee('Perbarui Draf Hasil Inspeksi');
         $respons->assertDontSee('name="temuan"', false);
@@ -210,14 +219,18 @@ class InspeksiDrafFormTest extends TestCase
     {
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-PENGAWAS'));
+        $pengawas = $this->pengguna('Pengawas');
 
-        $respons = $this->actingAs($this->pengguna('Pengawas'))
+        $respons = $this->actingAs($pengawas)
             ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
 
         $respons->assertOk();
-        $respons->assertViewHas('bolehSimpanDraf', false);
         $respons->assertDontSee('Buat Draf Hasil Inspeksi');
         $respons->assertDontSee('name="temuan"', false);
+
+        $this->actingAs($pengawas)
+            ->get(route('inspeksi.tugas.form', $tugas))
+            ->assertForbidden();
     }
 
     public function test_respons_json_endpoint_draf_tetap_kompatibel(): void

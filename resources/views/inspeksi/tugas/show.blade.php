@@ -33,7 +33,7 @@
     <div class="space-y-6">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-rimba-600">PBI-12 · Inspeksi Lapangan</p>
+                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-rimba-600">Inspeksi Lapangan</p>
                 <h1 class="mt-2 text-2xl font-bold tracking-tight text-ink-900">
                     Tugas Inspeksi #{{ $tugas->tugas_inspeksi_id }}
                 </h1>
@@ -117,10 +117,6 @@
                         </div>
                     </dl>
                 </x-ui.card>
-
-                @if ($bolehSimpanDraf)
-                    @include('inspeksi.tugas._form-draf')
-                @endif
 
                 <x-ui.card class="p-6">
                     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -211,25 +207,38 @@
                                 <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                                     @foreach ($hasilTerbaru->berkasMedia as $media)
                                         @can('lihatMedia', [$hasilTerbaru, $media])
-                                            <a
-                                                href="{{ route('inspeksi.tugas.hasil.media', [$tugas, $hasilTerbaru, $media]) }}"
-                                                target="_blank"
-                                                rel="noopener"
-                                                class="group block overflow-hidden rounded-lg border border-line bg-rimba-50"
-                                            >
-                                                @if ($media->isFoto())
+                                            @php
+                                                $urlMedia = route('inspeksi.tugas.hasil.media', [$tugas, $hasilTerbaru, $media]);
+                                                $teksAlt = 'Foto bukti inspeksi versi '.$hasilTerbaru->nomor_versi.' nomor '.$loop->iteration;
+                                            @endphp
+
+                                            @if ($media->isFoto())
+                                                <a
+                                                    href="{{ $urlMedia }}"
+                                                    data-lightbox-src="{{ $urlMedia }}"
+                                                    data-lightbox-alt="{{ $teksAlt }}"
+                                                    aria-haspopup="dialog"
+                                                    class="group block overflow-hidden rounded-lg border border-line bg-rimba-50"
+                                                >
                                                     <img
-                                                        src="{{ route('inspeksi.tugas.hasil.media', [$tugas, $hasilTerbaru, $media]) }}"
-                                                        alt="Foto bukti inspeksi versi {{ $hasilTerbaru->nomor_versi }} nomor {{ $loop->iteration }}"
+                                                        src="{{ $urlMedia }}"
+                                                        alt="{{ $teksAlt }}"
                                                         loading="lazy"
                                                         class="h-28 w-full object-cover transition group-hover:scale-105"
                                                     >
-                                                @else
+                                                </a>
+                                            @else
+                                                <a
+                                                    href="{{ $urlMedia }}"
+                                                    target="_blank"
+                                                    rel="noopener"
+                                                    class="group block overflow-hidden rounded-lg border border-line bg-rimba-50"
+                                                >
                                                     <span class="flex h-28 items-center justify-center px-2 text-center text-xs font-semibold text-rimba-700">
                                                         Buka lampiran
                                                     </span>
-                                                @endif
-                                            </a>
+                                                </a>
+                                            @endif
                                         @endcan
                                     @endforeach
                                 </div>
@@ -237,10 +246,6 @@
                         </div>
                     @endif
                 </x-ui.card>
-
-                @include('inspeksi.tugas._form-foto')
-
-                @include('inspeksi.tugas._aksi-kirim')
 
                 <x-ui.card class="overflow-hidden">
                     <div class="border-b border-line px-6 py-4">
@@ -328,8 +333,8 @@
                 <x-ui.card class="p-6">
                     <h2 class="text-base font-semibold text-ink-900">Keterangan Halaman</h2>
                     <p class="mt-2 text-sm text-ink-500">
-                        Halaman ini menampilkan tugas dan riwayat hasil inspeksi. Penyimpanan draf, unggah foto,
-                        dan pengiriman hasil dilakukan melalui proses terpisah.
+                        Halaman ini hanya menampilkan informasi tugas, hasil terbaru, foto bukti, dan riwayat versi.
+                        Untuk menyimpan draf, mengunggah foto, atau mengirim hasil, gunakan menu Input Hasil Lapangan.
                     </p>
                     <p class="mt-3 text-xs text-ink-400">
                         Foto bukti disajikan melalui endpoint privat dan hanya dimuat bila Anda berwenang melihatnya.
@@ -338,4 +343,6 @@
             </aside>
         </div>
     </div>
+
+    <x-ui.lightbox-foto />
 @endsection

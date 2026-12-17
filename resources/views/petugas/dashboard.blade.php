@@ -92,7 +92,7 @@
                     <span class="font-semibold text-sm text-ink-900 block">Daftar Surat Tugas</span>
                     <span class="text-xs text-ink-500 block mt-0.5">Lihat rincian lokasi sasaran, batas waktu, dan instruksi inspeksi</span>
                 </a>
-                <a href="{{ route('inspeksi.tugas.index') }}" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
+                <a href="{{ route('inspeksi.tugas.isi') }}" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
                     <span class="font-semibold text-sm text-ink-900 block">Input Hasil Inspeksi</span>
                     <span class="text-xs text-ink-500 block mt-0.5">Pilih tugas terlebih dahulu untuk mengunggah foto bukti lapangan, catatan vegetasi, dan kondisi fisik</span>
                 </a>
@@ -131,7 +131,21 @@
                                             {{ $tugas->status_tugas ?? 'ASSIGNED' }}
                                         </span>
                                     </td>
-                                    <td class="py-3 px-3 text-xs text-ink-400">{{ $tugas->tenggat_waktu ?? '-' }}</td>
+                                    @php
+                                        $tenggat = $tugas->tenggat_waktu
+                                            ? \Illuminate\Support\Carbon::parse($tugas->tenggat_waktu, config('app.timezone'))
+                                                ->setTimezone('Asia/Jakarta')
+                                                ->locale('id')
+                                            : null;
+                                    @endphp
+                                    <td class="py-3 px-3 text-xs text-ink-400">
+                                        @if ($tenggat)
+                                            <span class="block whitespace-nowrap">{{ $tenggat->translatedFormat('j F Y') }}</span>
+                                            <span class="block whitespace-nowrap text-[11px] text-ink-400">{{ $tenggat->format('H.i') }} WIB</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
