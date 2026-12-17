@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 #[Fillable([
     'diunggah_oleh',
@@ -66,5 +67,14 @@ class BerkasMedia extends Model
     public function pengunggah(): BelongsTo
     {
         return $this->belongsTo(Pengguna::class, 'diunggah_oleh', 'pengguna_id');
+    }
+
+    /**
+     * @return BelongsToMany<HasilInspeksi, $this>
+     */
+    public function hasilInspeksi(): BelongsToMany
+    {
+        return $this->belongsToMany(HasilInspeksi::class, 'foto_hasil_inspeksi', 'berkas_media_id', 'hasil_id')
+            ->withPivot('urutan_tampilan');
     }
 }

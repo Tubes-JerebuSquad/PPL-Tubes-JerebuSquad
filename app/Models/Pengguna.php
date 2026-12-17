@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 #[Fillable([
@@ -49,6 +50,30 @@ class Pengguna extends Authenticatable
     public function peran(): BelongsTo
     {
         return $this->belongsTo(Peran::class, 'peran_id', 'peran_id');
+    }
+
+    /**
+     * @return HasMany<TugasInspeksi, $this>
+     */
+    public function tugasInspeksiDiterima(): HasMany
+    {
+        return $this->hasMany(TugasInspeksi::class, 'ditugaskan_kepada', 'pengguna_id');
+    }
+
+    /**
+     * @return HasMany<TugasInspeksi, $this>
+     */
+    public function tugasInspeksiDiberikan(): HasMany
+    {
+        return $this->hasMany(TugasInspeksi::class, 'ditugaskan_oleh', 'pengguna_id');
+    }
+
+    /**
+     * @return HasMany<HasilInspeksi, $this>
+     */
+    public function hasilInspeksi(): HasMany
+    {
+        return $this->hasMany(HasilInspeksi::class, 'diinspeksi_oleh', 'pengguna_id');
     }
 
     
