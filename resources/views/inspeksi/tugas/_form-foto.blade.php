@@ -27,6 +27,85 @@
         </x-ui.card>
     @endif
 @elseif ($bolehUnggahFoto)
+    @php
+        $fotoTersimpan = collect($hasilTerbaru->berkasMedia);
+    @endphp
+
+    <x-ui.card class="p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-semibold text-ink-900">Foto Bukti Tersimpan</h2>
+                <p class="mt-1 text-xs text-ink-400">
+                    Foto yang sudah tersimpan pada draf hasil inspeksi ini. Klik foto untuk melihat ukuran lebih besar.
+                </p>
+            </div>
+
+            <x-ui.badge variant="neutral">{{ $jumlahFotoTerbaru }} dari {{ $maksimalFoto }} foto</x-ui.badge>
+        </div>
+
+        @if ($fotoTersimpan->isEmpty())
+            <p class="mt-4 text-sm text-ink-400">Belum ada foto bukti yang diunggah</p>
+        @else
+            <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                @foreach ($fotoTersimpan as $media)
+                    @can('lihatMedia', [$hasilTerbaru, $media])
+                        @if ($media->isFoto())
+                            @php
+                                $urlMedia = route('inspeksi.tugas.hasil.media', [$tugas, $hasilTerbaru, $media]);
+                                $namaBerkas = filled($media->nama_file_asli) ? $media->nama_file_asli : null;
+                                $teksAlt = $namaBerkas
+                                    ? 'Foto bukti inspeksi: '.$namaBerkas
+                                    : 'Foto bukti inspeksi nomor '.$loop->iteration;
+                            @endphp
+
+                            <div class="min-w-0">
+                                <a
+                                    href="{{ $urlMedia }}"
+                                    data-lightbox-src="{{ $urlMedia }}"
+                                    data-lightbox-alt="{{ $teksAlt }}"
+                                    aria-haspopup="dialog"
+                                    class="group block overflow-hidden rounded-lg border border-line bg-rimba-50"
+                                >
+                                    <img
+                                        src="{{ $urlMedia }}"
+                                        alt="{{ $teksAlt }}"
+                                        loading="lazy"
+                                        class="h-24 w-full object-cover transition group-hover:scale-105 sm:h-28"
+                                    >
+                                </a>
+
+                                <div class="mt-1.5 flex items-start justify-between gap-2">
+                                    @if ($namaBerkas)
+                                        <p class="min-w-0 truncate text-xs text-ink-600" title="{{ $namaBerkas }}">
+                                            {{ $namaBerkas }}
+                                        </p>
+                                    @else
+                                        <span></span>
+                                    @endif
+
+                                    @can('hapusFoto', [$hasilTerbaru, $media])
+                                        <form
+                                            method="POST"
+                                            action="{{ route('inspeksi.tugas.foto.hapus', [$tugas, $hasilTerbaru, $media]) }}"
+                                            onsubmit="return confirm('Hapus foto bukti ini?');"
+                                            class="shrink-0"
+                                        >
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-xs font-semibold text-danger-ink hover:underline">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    @endcan
+                                </div>
+                            </div>
+                        @endif
+                    @endcan
+                @endforeach
+            </div>
+        @endif
+    </x-ui.card>
+
     <x-ui.card class="p-6">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -87,6 +166,9 @@
 
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="submit" class="btn-primary">Unggah Foto</button>
+                    <button type="button" data-batal-pilih-foto class="btn-secondary" hidden>
+                        Batalkan Pilihan
+                    </button>
                     <span class="text-xs text-ink-400">
                         Maksimal {{ $maksimalFoto }} foto per hasil dan {{ $sisaKuotaFoto }} foto tersisa.
                     </span>
@@ -95,3 +177,26 @@
         @endif
     </x-ui.card>
 @endif
+
+@push('scripts')
+    <script>
+        (() => {
+            const input = document.getElementById('foto');
+            const tombolBatal = document.querySelector('[data-batal-pilih-foto]');
+            if (!input || !tombolBatal) return;
+
+            const perbaruiTombol = () => {
+                tombolBatal.hidden = input.files.length === 0;
+            };
+
+            input.addEventListener('change', perbaruiTombol);
+            perbaruiTombol();
+
+            tombolBatal.addEventListener('click', () => {
+                input.value = '';
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                input.focus();
+            });
+        })();
+    </script>
+@endpush

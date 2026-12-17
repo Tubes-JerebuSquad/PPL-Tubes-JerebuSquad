@@ -166,14 +166,18 @@ class InspeksiOtorisasiTest extends TestCase
         $hasil->berkasMedia()->attach($media->berkas_media_id, ['urutan_tampilan' => 1]);
 
         $this->assertTrue($this->izin($petugas, 'lihatMedia', [$hasil, $media]));
+        $this->assertTrue($this->izin($petugas, 'hapusFoto', [$hasil, $media]));
         $this->assertTrue($this->izin($this->pengguna('Pengawas'), 'lihatMedia', [$hasil, $media]));
         $this->assertFalse($this->izin($this->pengguna('Petugas Lapangan'), 'lihatMedia', [$hasil, $media]));
+        $this->assertFalse($this->izin($this->pengguna('Petugas Lapangan'), 'hapusFoto', [$hasil, $media]));
+        $this->assertFalse($this->izin($this->pengguna('Pengawas'), 'hapusFoto', [$hasil, $media]));
 
         $mediaTidakTerlampir = BerkasMedia::factory()->create([
             'diunggah_oleh' => $petugas->pengguna_id,
         ]);
 
         $this->assertFalse($this->izin($petugas, 'lihatMedia', [$hasil, $mediaTidakTerlampir]));
+        $this->assertFalse($this->izin($petugas, 'hapusFoto', [$hasil, $mediaTidakTerlampir]));
 
         $hasil->forceFill([
             'status_hasil' => HasilInspeksi::STATUS_SUBMITTED,
@@ -181,6 +185,7 @@ class InspeksiOtorisasiTest extends TestCase
 
         $this->assertTrue($this->izin($petugas, 'lihatMedia', [$hasil->refresh(), $media]));
         $this->assertFalse($this->izin($petugas, 'update', $hasil));
+        $this->assertFalse($this->izin($petugas, 'hapusFoto', [$hasil, $media]));
     }
 
     private function izin(Pengguna $pengguna, string $kemampuan, mixed $argumen): bool

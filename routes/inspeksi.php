@@ -9,6 +9,12 @@ Route::middleware('auth')
     ->group(function (): void {
         Route::get('/tugas', [TugasInspeksiController::class, 'index'])->name('tugas.index');
 
+        Route::get('/tugas/isi', [TugasInspeksiController::class, 'isi'])->name('tugas.isi');
+
+        Route::get('/tugas/{tugas}/form', [TugasInspeksiController::class, 'form'])
+            ->whereNumber('tugas')
+            ->name('tugas.form');
+
         Route::get('/tugas/{tugas}', [TugasInspeksiController::class, 'show'])
             ->whereNumber('tugas')
             ->name('tugas.show');
@@ -28,6 +34,10 @@ Route::middleware('auth')
         Route::post('/tugas/{tugas}/foto', [TugasInspeksiController::class, 'unggahFoto'])
             ->whereNumber('tugas')
             ->name('tugas.foto');
+
+        Route::delete('/tugas/{tugas}/hasil/{hasil}/foto/{berkasMedia}', [TugasInspeksiController::class, 'hapusFoto'])
+            ->whereNumber(['tugas', 'hasil', 'berkasMedia'])
+            ->name('tugas.foto.hapus');
 
         Route::post('/tugas/{tugas}/kirim', [TugasInspeksiController::class, 'kirim'])
             ->whereNumber('tugas')

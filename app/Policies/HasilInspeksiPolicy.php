@@ -67,6 +67,19 @@ class HasilInspeksiPolicy
     }
 
     /**
+     * Menghapus foto mengikuti aturan yang sama dengan memperbarui draf,
+     * ditambah syarat berkas benar-benar terlampir pada hasil tersebut.
+     */
+    public function hapusFoto(Pengguna $pengguna, HasilInspeksi $hasil, BerkasMedia $berkasMedia): bool
+    {
+        return $this->bolehMengubahDraf($pengguna, $hasil)
+            && $berkasMedia->tingkat_akses === BerkasMedia::AKSES_PRIVAT
+            && $hasil->berkasMedia()
+                ->whereKey($berkasMedia->getKey())
+                ->exists();
+    }
+
+    /**
      * Mengirim hasil mengikuti aturan yang sama dengan memperbarui draf.
      */
     public function kirim(Pengguna $pengguna, HasilInspeksi $hasil): bool

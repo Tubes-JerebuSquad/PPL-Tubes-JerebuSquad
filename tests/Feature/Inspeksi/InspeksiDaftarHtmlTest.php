@@ -23,8 +23,37 @@ class InspeksiDaftarHtmlTest extends TestCase
         $respons = $this->actingAs($petugas)->get('/inspeksi/tugas');
 
         $respons->assertOk()
-            ->assertSee('Pilih detail tugas untuk melihat informasi penugasan, mengisi hasil inspeksi, dan mengunggah foto bukti lapangan.')
+            ->assertSee('Pilih detail tugas untuk membaca informasi penugasan, hasil terbaru, foto bukti, dan riwayat inspeksi.')
+            ->assertSee('Pengisian hasil dilakukan melalui menu Input Hasil Lapangan.')
+            ->assertDontSee('mengisi hasil inspeksi, dan mengunggah foto bukti lapangan')
             ->assertDontSee('tindakan lapangan tersedia pada tahap berikutnya');
+    }
+
+    public function test_daftar_menampilkan_tugas_tanpa_hasil_draf_dan_submitted_beserta_tautan_detail(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+
+        $tanpaHasil = $this->tugas($petugas, $this->laporan('LAP-DAFTAR-KOSONG'));
+        $draf = $this->tugas($petugas, $this->laporan('LAP-DAFTAR-DRAF'));
+        $this->hasil($draf, 1, HasilInspeksi::STATUS_DRAFT);
+        $submitted = $this->tugas($petugas, $this->laporan('LAP-DAFTAR-SUBMITTED'));
+        $this->hasil($submitted, 1, HasilInspeksi::STATUS_SUBMITTED);
+
+        $respons = $this->actingAs($petugas)->get('/inspeksi/tugas');
+
+        $respons->assertOk()
+            ->assertSee('LAP-DAFTAR-KOSONG')
+            ->assertSee('LAP-DAFTAR-DRAF')
+            ->assertSee('LAP-DAFTAR-SUBMITTED')
+            ->assertSee('Belum ada hasil')
+            ->assertSee('Draf')
+            ->assertSee('Sudah Dikirim')
+            ->assertSee(route('inspeksi.tugas.show', $tanpaHasil), false)
+            ->assertSee(route('inspeksi.tugas.show', $draf), false)
+            ->assertSee(route('inspeksi.tugas.show', $submitted), false)
+            ->assertDontSee(route('inspeksi.tugas.form', $tanpaHasil), false)
+            ->assertDontSee(route('inspeksi.tugas.form', $draf), false)
+            ->assertDontSee(route('inspeksi.tugas.form', $submitted), false);
     }
 
     public function test_petugas_dapat_membuka_halaman_daftar_beserta_informasi_tugas(): void
@@ -48,8 +77,83 @@ class InspeksiDaftarHtmlTest extends TestCase
         $respons->assertSee('Dalam Proses');
         $respons->assertSee('Sudah Dikirim');
         $respons->assertSee('Versi 2');
-        $respons->assertSee('Prioritas SEDANG');
+        $respons->assertSee('Prioritas Sedang');
+        $respons->assertDontSee('Prioritas SEDANG');
         $respons->assertSee(route('inspeksi.tugas.show', $tugas), false);
+    }
+
+    public function test_prioritas_tampil_sebagai_badge_berwarna_di_bawah_tenggat(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+
+        $kasus = [
+            [
+                'prioritas' => 'TINGGI',
+                'label' => 'Prioritas Tinggi',
+                'latar' => 'bg-danger-soft',
+                'teks' => 'text-danger-ink',
+                'tenggat' => '2026-12-20 01:26:37',
+            ],
+            [
+                'prioritas' => 'SEDANG',
+                'label' => 'Prioritas Sedang',
+                'latar' => 'bg-amber-soft',
+                'teks' => 'text-amber-ink',
+                'tenggat' => '2026-12-21 01:26:37',
+            ],
+            [
+                'prioritas' => 'RENDAH',
+                'label' => 'Prioritas Rendah',
+                'latar' => 'bg-rimba-100',
+                'teks' => 'text-rimba-700',
+                'tenggat' => '2026-12-22 01:26:37',
+            ],
+            [
+                'prioritas' => 'DARURAT',
+                'label' => 'Prioritas Darurat',
+                'latar' => 'bg-rimba-50',
+                'teks' => 'text-ink-500',
+                'tenggat' => '2026-12-23 01:26:37',
+            ],
+            [
+                'prioritas' => '',
+                'label' => 'Prioritas Tidak Diketahui',
+                'latar' => 'bg-rimba-50',
+                'teks' => 'text-ink-500',
+                'tenggat' => '2026-12-24 01:26:37',
+            ],
+        ];
+
+        $daftarTugas = [];
+
+        foreach ($kasus as $index => $item) {
+            $daftarTugas[$index] = $this->tugas(
+                $petugas,
+                $this->laporan('LAP-PRIORITAS-'.$index),
+                TugasInspeksi::STATUS_ASSIGNED,
+                [
+                    'prioritas' => $item['prioritas'],
+                    'tenggat_waktu' => $item['tenggat'],
+                ],
+            );
+        }
+
+        $respons = $this->actingAs($petugas)->get('/inspeksi/tugas');
+
+        $respons->assertOk();
+        $html = (string) $respons->getContent();
+
+        foreach ($kasus as $index => $item) {
+            $tanggal = $daftarTugas[$index]->tenggat_waktu->translatedFormat('d M Y');
+
+            $this->assertBadgePrioritasDiBawahTenggat(
+                $html,
+                $tanggal,
+                $item['label'],
+                $item['latar'],
+                $item['teks'],
+            );
+        }
     }
 
     public function test_petugas_hanya_melihat_tugas_yang_ditugaskan_kepadanya(): void
@@ -196,11 +300,37 @@ class InspeksiDaftarHtmlTest extends TestCase
         Pengguna $petugas,
         Laporan $laporan,
         string $status = TugasInspeksi::STATUS_ASSIGNED,
+        array $atribut = [],
     ): TugasInspeksi {
-        return TugasInspeksi::factory()->untukPetugas($petugas)->create([
+        return TugasInspeksi::factory()->untukPetugas($petugas)->create(array_merge([
             'laporan_id' => $laporan->laporan_id,
             'status_tugas' => $status,
-        ]);
+        ], $atribut));
+    }
+
+    private function assertBadgePrioritasDiBawahTenggat(
+        string $html,
+        string $tanggal,
+        string $label,
+        string $kelasLatar,
+        string $kelasTeks,
+    ): void {
+        $pola = '/<td\b[^>]*>\s*'
+            .preg_quote($tanggal, '/')
+            .'\s*<div class="mt-1">\s*'
+            .'<span\b'
+            .'(?=[^>]*class="[^"]*\brounded-full\b)'
+            .'(?=[^>]*class="[^"]*\b'.preg_quote($kelasLatar, '/').'\b)'
+            .'(?=[^>]*class="[^"]*\b'.preg_quote($kelasTeks, '/').'\b)'
+            .'[^>]*>\s*'
+            .preg_quote($label, '/')
+            .'\s*<\/span>\s*<\/div>\s*<\/td>/';
+
+        $this->assertMatchesRegularExpression(
+            $pola,
+            $html,
+            "Badge {$label} tidak tampil di bawah tenggat {$tanggal}.",
+        );
     }
 
     private function hasil(

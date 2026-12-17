@@ -34,7 +34,7 @@ class InspeksiFotoFormTest extends TestCase
         $this->hasilDraf($tugas);
 
         $respons = $this->actingAs($petugas)
-            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+            ->get(route('inspeksi.tugas.form', $tugas));
 
         $respons->assertOk();
         $respons->assertViewHas('bolehUnggahFoto', true);
@@ -49,6 +49,14 @@ class InspeksiFotoFormTest extends TestCase
         $respons->assertSee('Tersimpan 0 dari 5 foto');
         $respons->assertSee('sisa kuota 5 foto');
         $respons->assertSee('Unggah Foto');
+        $respons->assertSee('Foto Bukti Tersimpan');
+        $respons->assertSee('0 dari 5 foto');
+        $respons->assertSee('Belum ada foto bukti yang diunggah');
+        $respons->assertSee('Batalkan Pilihan');
+        $respons->assertSee('data-batal-pilih-foto', false);
+        $respons->assertSee('id="lightbox-foto"', false);
+        $respons->assertDontSee('data-lightbox-src=', false);
+        $respons->assertDontSee('Hapus foto bukti ini?', false);
     }
 
     public function test_tanpa_hasil_petugas_mendapat_petunjuk_simpan_draf(): void
@@ -57,7 +65,7 @@ class InspeksiFotoFormTest extends TestCase
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FOTO-KOSONG'));
 
         $respons = $this->actingAs($petugas)
-            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+            ->get(route('inspeksi.tugas.form', $tugas));
 
         $respons->assertOk();
         $respons->assertViewHas('bolehUnggahFoto', false);
@@ -75,11 +83,14 @@ class InspeksiFotoFormTest extends TestCase
             'status_hasil' => HasilInspeksi::STATUS_SUBMITTED,
         ]);
 
+        $this->actingAs($petugas)
+            ->get(route('inspeksi.tugas.form', $tugas))
+            ->assertForbidden();
+
         $respons = $this->actingAs($petugas)
-            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+            ->get(route('inspeksi.tugas.show', $tugas));
 
         $respons->assertOk();
-        $respons->assertViewHas('bolehUnggahFoto', false);
         $respons->assertDontSee('Unggah Foto Bukti Inspeksi');
         $respons->assertDontSee('name="foto[]"', false);
         $respons->assertDontSee('Simpan draf hasil inspeksi terlebih dahulu sebelum mengunggah foto bukti.');
@@ -91,14 +102,18 @@ class InspeksiFotoFormTest extends TestCase
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FOTO-TOLAK'));
         $this->hasilDraf($tugas);
         $url = route('inspeksi.tugas.foto', $tugas);
+        $pengawas = $this->pengguna('Pengawas');
 
-        $respons = $this->actingAs($this->pengguna('Pengawas'))
-            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+        $respons = $this->actingAs($pengawas)
+            ->get(route('inspeksi.tugas.show', $tugas));
 
         $respons->assertOk();
-        $respons->assertViewHas('bolehUnggahFoto', false);
         $respons->assertDontSee('Unggah Foto Bukti Inspeksi');
         $respons->assertDontSee('name="foto[]"', false);
+
+        $this->actingAs($pengawas)
+            ->get(route('inspeksi.tugas.form', $tugas))
+            ->assertForbidden();
 
         $this->actingAs($this->pengguna('Pengawas'))
             ->post($url, ['foto' => [$this->foto('pengawas.jpg')]])
@@ -125,7 +140,7 @@ class InspeksiFotoFormTest extends TestCase
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FOTO-UNGGAH'));
         $hasil = $this->hasilDraf($tugas);
         $url = route('inspeksi.tugas.foto', $tugas);
-        $tampil = route('inspeksi.tugas.show', $tugas);
+        $tampil = route('inspeksi.tugas.form', $tugas);
 
         $respons = $this->actingAs($petugas)->post($url, [
             'foto' => [$this->foto('bukti-1.jpg')],
@@ -139,14 +154,31 @@ class InspeksiFotoFormTest extends TestCase
 
         $media = BerkasMedia::query()->firstOrFail();
         Storage::disk('local')->assertExists($media->kunci_penyimpanan);
+        $urlMedia = route('inspeksi.tugas.hasil.media', [$tugas, $hasil, $media]);
 
-        $this->actingAs($petugas)
-            ->get($tampil)
-            ->assertOk()
+        $responsForm = $this->actingAs($petugas)->get($tampil);
+
+        $responsForm->assertOk()
+            ->assertSee('Foto Bukti Tersimpan')
             ->assertSee('1/5 foto')
+            ->assertSee('1 dari 5 foto')
             ->assertSee('Tersimpan 1 dari 5 foto')
             ->assertSee('sisa kuota 4 foto')
-            ->assertSee(route('inspeksi.tugas.hasil.media', [$tugas, $hasil, $media]), false);
+            ->assertSee('bukti-1.jpg')
+            ->assertSee('data-lightbox-src="'.$urlMedia.'"', false)
+            ->assertSee('data-lightbox-alt="Foto bukti inspeksi: bukti-1.jpg"', false)
+            ->assertSee('action="'.route('inspeksi.tugas.foto.hapus', [$tugas, $hasil, $media]).'"', false)
+            ->assertSee('onsubmit="return confirm(\'Hapus foto bukti ini?\');"', false)
+            ->assertSee('Hapus')
+            ->assertSee('id="lightbox-foto"', false)
+            ->assertSee('<img', false)
+            ->assertDontSee('Belum ada foto bukti yang diunggah')
+            ->assertDontSee('/storage/', false);
+
+        $this->actingAs($petugas)
+            ->get(route('inspeksi.tugas.show', $tugas))
+            ->assertOk()
+            ->assertSee($urlMedia, false);
 
         $respons = $this->actingAs($petugas)->post($url, [
             'foto' => [
@@ -161,12 +193,19 @@ class InspeksiFotoFormTest extends TestCase
         $this->assertDatabaseCount('berkas_media', 3);
         $this->assertSame(3, $hasil->berkasMedia()->count());
 
-        $this->actingAs($petugas)
+        $html = (string) $this->actingAs($petugas)
             ->get($tampil)
             ->assertOk()
             ->assertSee('3/5 foto')
+            ->assertSee('3 dari 5 foto')
             ->assertSee('Tersimpan 3 dari 5 foto')
-            ->assertSee('sisa kuota 2 foto');
+            ->assertSee('sisa kuota 2 foto')
+            ->assertSee('bukti-1.jpg')
+            ->assertSee('bukti-2.jpg')
+            ->assertSee('bukti-3.jpg')
+            ->getContent();
+
+        $this->assertSame(3, substr_count($html, 'data-lightbox-src='));
     }
 
     public function test_pesan_sukses_unggah_tidak_tampil_ganda(): void
@@ -174,7 +213,7 @@ class InspeksiFotoFormTest extends TestCase
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FOTO-GANDA'));
         $this->hasilDraf($tugas);
-        $tampil = route('inspeksi.tugas.show', $tugas);
+        $tampil = route('inspeksi.tugas.form', $tugas);
 
         $this->actingAs($petugas)->post(route('inspeksi.tugas.foto', $tugas), [
             'foto' => [$this->foto('bukti-ganda.jpg')],
@@ -194,7 +233,7 @@ class InspeksiFotoFormTest extends TestCase
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FOTO-BATAS'));
         $hasil = $this->hasilDraf($tugas);
-        $tampil = route('inspeksi.tugas.show', $tugas);
+        $tampil = route('inspeksi.tugas.form', $tugas);
 
         for ($urutan = 1; $urutan <= 5; $urutan++) {
             $this->mediaTerlampir($hasil, $petugas, [], $urutan);
@@ -228,7 +267,7 @@ class InspeksiFotoFormTest extends TestCase
         $tugas = $this->tugas($petugas, $this->laporan('LAP-FOTO-GALAT'));
         $this->hasilDraf($tugas);
         $url = route('inspeksi.tugas.foto', $tugas);
-        $tampil = route('inspeksi.tugas.show', $tugas);
+        $tampil = route('inspeksi.tugas.form', $tugas);
 
         $this->actingAs($petugas)->get($tampil)->assertOk();
 
@@ -292,10 +331,39 @@ class InspeksiFotoFormTest extends TestCase
         $respons->assertDontSee('kunci_penyimpanan');
         $respons->assertDontSee('checksum');
 
+        $urlMedia = route('inspeksi.tugas.hasil.media', [$tugas, $hasil, $media]);
+
+        $responsForm = $this->actingAs($petugas)
+            ->get(route('inspeksi.tugas.form', $tugas));
+
+        $responsForm->assertOk();
+        $responsForm->assertSee('Foto Bukti Tersimpan');
+        $responsForm->assertSee('1 dari 5 foto');
+        $responsForm->assertSee($urlMedia, false);
+        $responsForm->assertSee('data-lightbox-src="'.$urlMedia.'"', false);
+        $responsForm->assertSee('nama-asli-rahasia.jpg');
+        $responsForm->assertDontSee(route('inspeksi.tugas.hasil.media', [$tugas, $hasil, $mediaTidakTerlampir]), false);
+        $responsForm->assertDontSee('inspeksi/privat/foto-rahasia.jpg');
+        $responsForm->assertDontSee('checksum-rahasia-abc');
+        $responsForm->assertDontSee('kunci_penyimpanan');
+        $responsForm->assertDontSee('checksum');
+        $responsForm->assertDontSee('/storage/', false);
+
+        Storage::disk('local')->put($media->kunci_penyimpanan, 'isi-foto-form');
+
+        $this->actingAs($petugas)
+            ->get($urlMedia)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg');
+
+        $this->actingAs($this->pengguna('Petugas Lapangan'))
+            ->getJson($urlMedia)
+            ->assertForbidden();
+
         $this->actingAs($this->pengguna('Pengawas'))
             ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id)
             ->assertOk()
-            ->assertSee(route('inspeksi.tugas.hasil.media', [$tugas, $hasil, $media]), false);
+            ->assertSee($urlMedia, false);
     }
 
     public function test_respons_json_endpoint_unggah_tetap_kompatibel(): void

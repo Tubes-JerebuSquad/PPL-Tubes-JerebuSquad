@@ -253,6 +253,103 @@ class HasilInspeksiService
     }
 
     /**
+     * Hapus satu foto bukti dari draf hasil inspeksi aktif.
+     *
+     * Hanya hasil DRAFT terbaru pada tugas yang boleh diubah. Lampiran dilepas
+     * dari hasil aktif, dan record serta berkas fisik privatnya dihapus hanya
+     * bila tidak lagi dipakai hasil lain agar foto versi sebelumnya tidak
+     * ikut berubah. Berkas fisik dihapus setelah transaksi database berhasil.
+     *
+     * @throws AuthorizationException
+     * @throws HasilInspeksiTerkunciException
+     * @throws InvalidArgumentException
+     */
+    public function hapusFoto(
+        TugasInspeksi $tugas,
+        HasilInspeksi $hasil,
+        BerkasMedia $berkasMedia,
+        Pengguna $petugas,
+    ): void {
+        $jalurFisik = null;
+
+        DB::transaction(function () use (
+            $tugas,
+            $hasil,
+            $berkasMedia,
+            $petugas,
+            &$jalurFisik,
+        ): void {
+            $tugasTerkunci = TugasInspeksi::query()
+                ->whereKey($tugas->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->pastikanPetugasBerwenang($tugasTerkunci, $petugas);
+
+            $hasilTerbaru = HasilInspeksi::query()
+                ->where('tugas_inspeksi_id', $tugasTerkunci->tugas_inspeksi_id)
+                ->orderByDesc('nomor_versi')
+                ->orderByDesc('hasil_id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($hasilTerbaru === null
+                || (int) $hasilTerbaru->hasil_id !== (int) $hasil->hasil_id) {
+                throw new HasilInspeksiTerkunciException(
+                    'Hanya foto pada hasil inspeksi aktif yang dapat dihapus.'
+                );
+            }
+
+            if ($hasilTerbaru->statusHasilEnum() !== StatusHasilInspeksi::DRAFT) {
+                throw new HasilInspeksiTerkunciException;
+            }
+
+            $mediaTerkunci = BerkasMedia::query()
+                ->whereKey($berkasMedia->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            // Sudah tidak ada: tidak ada yang perlu dihapus.
+            if ($mediaTerkunci === null) {
+                return;
+            }
+
+            $terlampir = DB::table('foto_hasil_inspeksi')
+                ->where('hasil_id', $hasilTerbaru->hasil_id)
+                ->where('berkas_media_id', $mediaTerkunci->berkas_media_id)
+                ->exists();
+
+            if (! $terlampir) {
+                throw new InvalidArgumentException(
+                    'Foto bukti tidak terlampir pada hasil inspeksi ini.'
+                );
+            }
+
+            DB::table('foto_hasil_inspeksi')
+                ->where('hasil_id', $hasilTerbaru->hasil_id)
+                ->where('berkas_media_id', $mediaTerkunci->berkas_media_id)
+                ->delete();
+
+            $masihDipakai = DB::table('foto_hasil_inspeksi')
+                ->where('berkas_media_id', $mediaTerkunci->berkas_media_id)
+                ->exists();
+
+            if (! $masihDipakai) {
+                $jalurFisik = (string) $mediaTerkunci->kunci_penyimpanan;
+                $mediaTerkunci->delete();
+            }
+        });
+
+        if ($jalurFisik !== null && $jalurFisik !== '') {
+            $disk = Storage::disk('local');
+
+            if ($disk->exists($jalurFisik)) {
+                $disk->delete($jalurFisik);
+            }
+        }
+    }
+
+    /**
      * Validasi jenis dan ukuran foto mengikuti aturan modul laporan masyarakat.
      *
      * @param  array<int, UploadedFile>  $fileFoto

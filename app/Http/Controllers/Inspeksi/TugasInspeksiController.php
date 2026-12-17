@@ -80,10 +80,52 @@ class TugasInspeksiController extends Controller
     }
 
     /**
+     * Halaman pemilihan tugas yang masih dapat diisi hasilnya.
+     *
+     * Hanya Petugas Lapangan aktif yang ditugaskan pada tugas terkait. Tugas
+     * ditampilkan bila belum memiliki hasil atau hasil terbarunya masih DRAFT;
+     * tugas dengan hasil SUBMITTED tidak ditampilkan.
+     */
+    public function isi(Request $request): View
+    {
+        $petugas = $this->pastikanPetugasPengisi($request->user());
+
+        $daftar = TugasInspeksi::query()
+            ->with([
+                'laporan:laporan_id,kode_laporan,kategori,status_laporan',
+                'hasilTerbaru:hasil_id,tugas_inspeksi_id,nomor_versi,status_hasil,diinspeksi_pada',
+            ])
+            ->where('ditugaskan_kepada', $petugas->pengguna_id)
+            ->where(function (Builder $query): void {
+                $query->whereDoesntHave('hasilInspeksi')
+                    ->orWhereHas(
+                        'hasilTerbaru',
+                        fn (Builder $query) => $query->where('status_hasil', StatusHasilInspeksi::DRAFT->value),
+                    );
+            })
+            ->orderByDesc('ditugaskan_pada')
+            ->orderByDesc('tugas_inspeksi_id')
+            ->get();
+
+        // Lapisan pengaman tambahan: hanya tugas yang lolos policy create.
+        $daftar = $daftar
+            ->filter(
+                fn (TugasInspeksi $tugas) => Gate::forUser($petugas)
+                    ->allows('create', [HasilInspeksi::class, $tugas]),
+            )
+            ->values();
+
+        return view('inspeksi.tugas.isi', [
+            'daftar' => $daftar,
+        ]);
+    }
+
+    /**
      * Detail tugas inspeksi beserta ringkasan hasil terbaru.
      *
-     * Permintaan JSON tetap memakai kontrak Tahap 3C-1; permintaan HTML
-     * menampilkan halaman detail beserta riwayat versi hasil inspeksi.
+     * Halaman HTML bersifat baca saja. Permintaan JSON tetap memakai kontrak
+     * Tahap 3C-1; permintaan HTML menampilkan halaman detail beserta riwayat
+     * versi hasil inspeksi tanpa formulir input.
      */
     public function show(Request $request, TugasInspeksi $tugas): JsonResponse|View
     {
@@ -117,27 +159,55 @@ class TugasInspeksiController extends Controller
         $tugas->load(['laporan', 'petugas', 'pemberiTugas']);
 
         $hasilTerbaru = $riwayat->first();
-        $draf = $hasilTerbaru?->statusHasilEnum() === StatusHasilInspeksi::DRAFT
-            ? $hasilTerbaru
-            : null;
-
-        // Form draf hanya untuk Petugas Lapangan aktif yang ditugaskan dan
-        // masih memiliki izin create/update menurut policy.
-        $bolehSimpanDraf = $draf instanceof HasilInspeksi
-            ? Gate::allows('update', $draf)
-            : Gate::allows('create', [HasilInspeksi::class, $tugas]);
-
-        // Unggah foto mengikuti status DRAFT dan izin lampirkanFoto.
-        $bolehUnggahFoto = $hasilTerbaru instanceof HasilInspeksi
-            && Gate::allows('lampirkanFoto', $hasilTerbaru);
-
-        // Kirim hasil mengikuti status DRAFT dan izin kirim.
-        $bolehKirimHasil = $hasilTerbaru instanceof HasilInspeksi
-            && Gate::allows('kirim', $hasilTerbaru);
 
         return view('inspeksi.tugas.show', [
             'tugas' => $tugas,
             'riwayat' => $riwayat,
+            'hasilTerbaru' => $hasilTerbaru,
+        ]);
+    }
+
+    /**
+     * Halaman formulir pengisian hasil inspeksi untuk satu tugas.
+     *
+     * Hanya Petugas Lapangan aktif yang ditugaskan dan masih boleh membuat
+     * atau memperbarui draf menurut policy. Tugas tanpa hasil atau dengan
+     * hasil terbaru DRAFT dapat diisi; hasil SUBMITTED ditolak.
+     */
+    public function form(TugasInspeksi $tugas): View
+    {
+        $tugas->load(['laporan', 'petugas', 'pemberiTugas']);
+
+        $hasilTerbaru = $tugas->hasilInspeksi()
+            ->with(['petugas:pengguna_id,nama_lengkap', 'berkasMedia'])
+            ->withCount(['berkasMedia as jumlah_foto'])
+            ->first();
+
+        if ($hasilTerbaru instanceof HasilInspeksi) {
+            // Hindari query ulang relasi tugas saat policy memeriksa hasil.
+            $hasilTerbaru->setRelation('tugasInspeksi', $tugas);
+        }
+
+        $tugas->setRelation('hasilTerbaru', $hasilTerbaru);
+
+        Gate::authorize('create', [HasilInspeksi::class, $tugas]);
+
+        $draf = $hasilTerbaru?->statusHasilEnum() === StatusHasilInspeksi::DRAFT
+            ? $hasilTerbaru
+            : null;
+
+        $bolehSimpanDraf = $draf instanceof HasilInspeksi
+            ? Gate::allows('update', $draf)
+            : Gate::allows('create', [HasilInspeksi::class, $tugas]);
+
+        $bolehUnggahFoto = $hasilTerbaru instanceof HasilInspeksi
+            && Gate::allows('lampirkanFoto', $hasilTerbaru);
+
+        $bolehKirimHasil = $hasilTerbaru instanceof HasilInspeksi
+            && Gate::allows('kirim', $hasilTerbaru);
+
+        return view('inspeksi.tugas.form', [
+            'tugas' => $tugas,
             'hasilTerbaru' => $hasilTerbaru,
             'draf' => $draf,
             'bolehSimpanDraf' => $bolehSimpanDraf,
@@ -234,7 +304,7 @@ class TugasInspeksiController extends Controller
      * SUBMITTED) tetap diperiksa ulang oleh service sebagai lapisan pengaman.
      *
      * Permintaan JSON mempertahankan kontrak lama. Permintaan HTML dari form
-     * diarahkan kembali ke halaman detail dengan flash message atau error.
+     * diarahkan kembali ke halaman formulir dengan flash message atau error.
      */
     public function simpanDraf(SimpanDrafHasilInspeksiRequest $request, TugasInspeksi $tugas): JsonResponse|RedirectResponse
     {
@@ -264,7 +334,7 @@ class TugasInspeksiController extends Controller
         }
 
         return redirect()
-            ->route('inspeksi.tugas.show', $tugas)
+            ->route('inspeksi.tugas.form', $tugas)
             ->with('status', 'Draf hasil inspeksi berhasil disimpan.');
     }
 
@@ -275,7 +345,7 @@ class TugasInspeksiController extends Controller
      * dan checksum tidak pernah dikirim ke klien.
      *
      * Permintaan JSON mempertahankan kontrak lama. Permintaan HTML dari form
-     * diarahkan kembali ke halaman detail dengan flash message atau error.
+     * diarahkan kembali ke halaman formulir dengan flash message atau error.
      */
     public function unggahFoto(UnggahFotoHasilInspeksiRequest $request, TugasInspeksi $tugas): JsonResponse|RedirectResponse
     {
@@ -300,7 +370,7 @@ class TugasInspeksiController extends Controller
 
         if (! $request->expectsJson()) {
             return redirect()
-                ->route('inspeksi.tugas.show', $tugas)
+                ->route('inspeksi.tugas.form', $tugas)
                 ->with('status', count($mediaBaru).' foto bukti inspeksi berhasil dilampirkan.');
         }
 
@@ -316,6 +386,59 @@ class TugasInspeksiController extends Controller
                 'jumlah_foto' => (int) ($hasil?->jumlah_foto ?? count($mediaBaru)),
             ],
         ], 201);
+    }
+
+    /**
+     * Hapus satu foto bukti dari draf hasil inspeksi aktif.
+     *
+     * Permintaan JSON mengembalikan jumlah foto terbaru. Permintaan HTML dari
+     * form diarahkan kembali ke halaman formulir dengan flash message atau error.
+     */
+    public function hapusFoto(
+        Request $request,
+        TugasInspeksi $tugas,
+        HasilInspeksi $hasil,
+        BerkasMedia $berkasMedia,
+    ): JsonResponse|RedirectResponse {
+        abort_unless(
+            (int) $hasil->tugas_inspeksi_id === (int) $tugas->tugas_inspeksi_id,
+            404,
+        );
+
+        // Hindari query ulang relasi tugas saat policy memeriksa hasil.
+        $hasil->setRelation('tugasInspeksi', $tugas);
+
+        Gate::authorize('hapusFoto', [$hasil, $berkasMedia]);
+
+        /** @var Pengguna $petugas */
+        $petugas = $request->user();
+
+        try {
+            $this->service->hapusFoto($tugas, $hasil, $berkasMedia, $petugas);
+        } catch (HasilInspeksiTerkunciException $exception) {
+            return $request->expectsJson()
+                ? $this->galatTerkunci($exception)
+                : back()->withErrors(['foto' => $exception->getMessage()]);
+        } catch (InvalidArgumentException $exception) {
+            return $request->expectsJson()
+                ? $this->galatValidasi($exception)
+                : back()->withErrors(['foto' => $exception->getMessage()]);
+        }
+
+        if ($request->expectsJson()) {
+            $hasil->loadCount(['berkasMedia as jumlah_foto']);
+
+            return response()->json([
+                'message' => 'Foto bukti inspeksi berhasil dihapus.',
+                'meta' => [
+                    'jumlah_foto' => (int) ($hasil->jumlah_foto ?? 0),
+                ],
+            ]);
+        }
+
+        return redirect()
+            ->route('inspeksi.tugas.form', $tugas)
+            ->with('status', 'Foto bukti inspeksi berhasil dihapus.');
     }
 
     /**
@@ -395,6 +518,22 @@ class TugasInspeksiController extends Controller
             $pengguna instanceof Pengguna
             && $pengguna->isAktif()
             && ($pengguna->isPetugasLapangan() || $pengguna->isPengawas()),
+            403,
+            'Akses ditolak.',
+        );
+
+        return $pengguna;
+    }
+
+    /**
+     * Pastikan pengguna adalah Petugas Lapangan aktif yang boleh mengisi hasil.
+     */
+    private function pastikanPetugasPengisi(?Pengguna $pengguna): Pengguna
+    {
+        abort_unless(
+            $pengguna instanceof Pengguna
+            && $pengguna->isAktif()
+            && $pengguna->isPetugasLapangan(),
             403,
             'Akses ditolak.',
         );
