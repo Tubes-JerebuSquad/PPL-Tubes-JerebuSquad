@@ -92,13 +92,13 @@
                     <span class="font-semibold text-sm text-ink-900 block">Daftar Surat Tugas</span>
                     <span class="text-xs text-ink-500 block mt-0.5">Lihat rincian lokasi sasaran, batas waktu, dan instruksi inspeksi</span>
                 </a>
-                <a href="#" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
+                <a href="{{ route('inspeksi.tugas.index') }}" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
                     <span class="font-semibold text-sm text-ink-900 block">Input Hasil Inspeksi</span>
-                    <span class="text-xs text-ink-500 block mt-0.5">Unggah foto bukti lapangan, catatan vegetasi, dan kondisi fisik</span>
+                    <span class="text-xs text-ink-500 block mt-0.5">Pilih tugas terlebih dahulu untuk mengunggah foto bukti lapangan, catatan vegetasi, dan kondisi fisik</span>
                 </a>
-                <a href="#" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
-                    <span class="font-semibold text-sm text-ink-900 block">Peta Penunjuk Arah</span>
-                    <span class="text-xs text-ink-500 block mt-0.5">Buka koordinat GPS kawasan tujuan peninjauan</span>
+                <a href="{{ route('peta.index') }}" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
+                    <span class="font-semibold text-sm text-ink-900 block">Peta Interaktif</span>
+                    <span class="text-xs text-ink-500 block mt-0.5">Buka peta interaktif untuk melihat sebaran titik panas dan kawasan konservasi</span>
                 </a>
             </div>
         </div>
