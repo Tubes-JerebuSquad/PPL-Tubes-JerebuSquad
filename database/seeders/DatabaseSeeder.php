@@ -1,3 +1,5 @@
+$p = Join-Path (Get-Location).Path "database\seeders\DatabaseSeeder.php"
+$isi = @'
 <?php
 
 namespace Database\Seeders;
@@ -19,3 +21,6 @@ class DatabaseSeeder extends Seeder
         ]);
     }
 }
+'@
+[System.IO.File]::WriteAllText($p, $isi, (New-Object System.Text.UTF8Encoding($false)))
+Test-Path database\seeders\TitikPanasSeeder.php
