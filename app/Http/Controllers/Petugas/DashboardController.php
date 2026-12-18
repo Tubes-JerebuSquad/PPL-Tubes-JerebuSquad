@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers\Petugas;
 
+use App\Enums\StatusHasilInspeksi;
 use App\Http\Controllers\Controller;
+use App\Models\TugasInspeksi;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -21,41 +22,75 @@ class DashboardController extends Controller
             abort(403, 'Akses khusus Petugas Lapangan.');
         }
 
-        $userId = $pengguna->pengguna_id;
+        $semuaTugas = TugasInspeksi::query()
+            ->where('ditugaskan_kepada', $pengguna->pengguna_id)
+            ->with([
+                'hasilTerbaru:hasil_id,tugas_inspeksi_id,nomor_versi,status_hasil',
+            ])
+            ->orderByDesc('ditugaskan_pada')
+            ->orderByDesc('tugas_inspeksi_id')
+            ->get([
+                'tugas_inspeksi_id',
+                'ditugaskan_kepada',
+                'instruksi',
+                'status_tugas',
+                'tenggat_waktu',
+                'ditugaskan_pada',
+            ])
+            ->keyBy('tugas_inspeksi_id');
 
-        $tugasSaya = Schema::hasTable('tugas_inspeksi') 
-            ? DB::table('tugas_inspeksi')->where('ditugaskan_kepada', $userId)->count()
-            : 0;
+        $totalSuratTugas = $semuaTugas->count();
+        $perluDiisi = 0;
+        $hasilSudahDikirim = 0;
+        $drafTersimpan = 0;
 
-        $tugasBerjalan = Schema::hasTable('tugas_inspeksi')
-            ? DB::table('tugas_inspeksi')
-                ->where('ditugaskan_kepada', $userId)
-                ->whereIn('status_tugas', ['ASSIGNED', 'IN_PROGRESS', 'DITUGASKAN'])
-                ->count()
-            : 0;
+        // Klasifikasikan setiap tugas sekali berdasarkan hasil inspeksi terbaru.
+        foreach ($semuaTugas as $tugas) {
+            $hasilTerbaru = $tugas->hasilTerbaru;
 
-        $inspeksiSelesai = Schema::hasTable('hasil_inspeksi')
-            ? DB::table('hasil_inspeksi')->where('diinspeksi_oleh', $userId)->count()
-            : 0;
+            if ($hasilTerbaru === null) {
+                $perluDiisi++;
 
-        $totalKawasan = Schema::hasTable('kawasan')
-            ? DB::table('kawasan')->count()
-            : 0;
+                continue;
+            }
 
-        $daftarTugas = Schema::hasTable('tugas_inspeksi')
-            ? DB::table('tugas_inspeksi')
-                ->where('ditugaskan_kepada', $userId)
-                ->orderByDesc('ditugaskan_pada')
-                ->take(5)
-                ->get()
-            : collect();
+            $statusHasil = $hasilTerbaru->statusHasilEnum();
+
+            if ($statusHasil === StatusHasilInspeksi::SUBMITTED) {
+                $hasilSudahDikirim++;
+            } elseif ($statusHasil === StatusHasilInspeksi::DRAFT) {
+                $perluDiisi++;
+                $drafTersimpan++;
+            }
+        }
+
+        // Filter tugas yang masih perlu dikerjakan di query database sebelum limit,
+        // lalu ambil model yang sudah memiliki relasi hasilTerbaru dari query KPI.
+        $idPerluDikerjakan = TugasInspeksi::query()
+            ->where('ditugaskan_kepada', $pengguna->pengguna_id)
+            ->where(function (Builder $query): void {
+                $query->whereDoesntHave('hasilInspeksi')
+                    ->orWhereHas(
+                        'hasilTerbaru',
+                        fn (Builder $query) => $query->where('status_hasil', StatusHasilInspeksi::DRAFT->value),
+                    );
+            })
+            ->orderByDesc('ditugaskan_pada')
+            ->orderByDesc('tugas_inspeksi_id')
+            ->limit(5)
+            ->pluck('tugas_inspeksi_id');
+
+        $daftarTugas = $idPerluDikerjakan
+            ->map(fn ($id) => $semuaTugas->get($id))
+            ->filter()
+            ->values();
 
         return view('petugas.dashboard', [
             'petugas' => $pengguna,
-            'tugasSaya' => $tugasSaya,
-            'tugasBerjalan' => $tugasBerjalan,
-            'inspeksiSelesai' => $inspeksiSelesai,
-            'totalKawasan' => $totalKawasan,
+            'totalSuratTugas' => $totalSuratTugas,
+            'perluDiisi' => $perluDiisi,
+            'hasilSudahDikirim' => $hasilSudahDikirim,
+            'drafTersimpan' => $drafTersimpan,
             'daftarTugas' => $daftarTugas,
         ]);
     }
