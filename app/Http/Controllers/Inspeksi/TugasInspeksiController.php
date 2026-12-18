@@ -51,7 +51,7 @@ class TugasInspeksiController extends Controller
             )
             ->orderByDesc('ditugaskan_pada')
             ->orderByDesc('tugas_inspeksi_id')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         // Lapisan pengaman tambahan agar setiap baris tetap lolos policy.
@@ -105,15 +105,18 @@ class TugasInspeksiController extends Controller
             })
             ->orderByDesc('ditugaskan_pada')
             ->orderByDesc('tugas_inspeksi_id')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         // Lapisan pengaman tambahan: hanya tugas yang lolos policy create.
-        $daftar = $daftar
-            ->filter(
-                fn (TugasInspeksi $tugas) => Gate::forUser($petugas)
-                    ->allows('create', [HasilInspeksi::class, $tugas]),
-            )
-            ->values();
+        $daftar->setCollection(
+            $daftar->getCollection()
+                ->filter(
+                    fn (TugasInspeksi $tugas) => Gate::forUser($petugas)
+                        ->allows('create', [HasilInspeksi::class, $tugas]),
+                )
+                ->values(),
+        );
 
         return view('inspeksi.tugas.isi', [
             'daftar' => $daftar,

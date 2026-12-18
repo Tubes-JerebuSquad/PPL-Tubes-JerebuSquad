@@ -128,11 +128,9 @@
                         </tbody>
                     </table>
                 </div>
-
-                <div class="border-t border-line px-4 py-4">
-                    {{ $daftar->links() }}
-                </div>
             @endif
+
+            <x-ui.pagination :paginator="$daftar" label="surat tugas" />
         </x-ui.card>
     </div>
 @endsection

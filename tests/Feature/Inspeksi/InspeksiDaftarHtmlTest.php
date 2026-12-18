@@ -8,6 +8,7 @@ use App\Models\Pengguna;
 use App\Models\Peran;
 use App\Models\TugasInspeksi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class InspeksiDaftarHtmlTest extends TestCase
@@ -222,6 +223,135 @@ class InspeksiDaftarHtmlTest extends TestCase
         $respons->assertOk();
         $respons->assertSee('Belum ada tugas inspeksi');
         $respons->assertDontSee('No. Tugas');
+        $respons->assertDontSee('Menampilkan');
+        $respons->assertDontSee('Sebelumnya');
+        $respons->assertDontSee('Berikutnya');
+    }
+
+    public function test_pagination_menampilkan_sepuluh_tugas_per_halaman_dengan_urutan_stabil(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $petugasLain = $this->pengguna('Petugas Lapangan');
+
+        $tugas = [];
+        for ($i = 1; $i <= 25; $i++) {
+            $tugas[$i] = $this->tugas($petugas, $this->laporan(sprintf('LAP-HAL-%02d', $i)), atribut: [
+                'ditugaskan_pada' => now()->subMinutes(60 - $i),
+            ]);
+        }
+
+        $this->tugas($petugasLain, $this->laporan('LAP-ORANG-LAIN-HAL'));
+
+        $halaman1 = $this->actingAs($petugas)->get('/inspeksi/tugas');
+        $halaman1->assertOk()
+            ->assertSee('Menampilkan 1–10 dari 25 surat tugas')
+            ->assertSee('LAP-HAL-25')
+            ->assertSee('LAP-HAL-16')
+            ->assertDontSee('LAP-HAL-15')
+            ->assertDontSee('LAP-ORANG-LAIN-HAL')
+            ->assertSee('Sebelumnya')
+            ->assertSee('Berikutnya')
+            ->assertSee('Navigasi halaman')
+            ->assertSee('aria-current="page"', false)
+            ->assertSee('bg-rimba-700', false)
+            ->assertDontSee('rel="prev"', false)
+            ->assertSee('rel="next"', false);
+
+        $paginator1 = $halaman1->viewData('daftar');
+        $this->assertSame(10, $paginator1->perPage());
+        $this->assertSame(25, $paginator1->total());
+        $this->assertSame(1, $paginator1->currentPage());
+
+        $idsHalaman1 = $paginator1->getCollection()->pluck('tugas_inspeksi_id')->all();
+        $this->assertSame(
+            array_map(fn ($i) => $tugas[$i]->tugas_inspeksi_id, range(25, 16)),
+            $idsHalaman1,
+        );
+
+        $halaman2 = $this->actingAs($petugas)->get('/inspeksi/tugas?page=2');
+        $halaman2->assertOk()
+            ->assertSee('Menampilkan 11–20 dari 25 surat tugas')
+            ->assertSee('LAP-HAL-15')
+            ->assertSee('LAP-HAL-06')
+            ->assertDontSee('LAP-HAL-25')
+            ->assertDontSee('LAP-HAL-05')
+            ->assertSee('rel="prev"', false)
+            ->assertSee('rel="next"', false);
+
+        $idsHalaman2 = $halaman2->viewData('daftar')->getCollection()->pluck('tugas_inspeksi_id')->all();
+        $this->assertSame(
+            array_map(fn ($i) => $tugas[$i]->tugas_inspeksi_id, range(15, 6)),
+            $idsHalaman2,
+        );
+        $this->assertSame([], array_intersect($idsHalaman1, $idsHalaman2));
+
+        $halaman3 = $this->actingAs($petugas)->get('/inspeksi/tugas?page=3');
+        $halaman3->assertOk()
+            ->assertSee('Menampilkan 21–25 dari 25 surat tugas')
+            ->assertSee('LAP-HAL-05')
+            ->assertSee('LAP-HAL-01')
+            ->assertDontSee('LAP-HAL-06')
+            ->assertSee('rel="prev"', false)
+            ->assertDontSee('rel="next"', false)
+            ->assertSee('aria-disabled="true"', false);
+
+        $idsHalaman3 = $halaman3->viewData('daftar')->getCollection()->pluck('tugas_inspeksi_id')->all();
+        $this->assertSame(
+            array_map(fn ($i) => $tugas[$i]->tugas_inspeksi_id, range(5, 1)),
+            $idsHalaman3,
+        );
+
+        $semuaIds = array_merge($idsHalaman1, $idsHalaman2, $idsHalaman3);
+        $this->assertCount(25, $semuaIds);
+        $this->assertCount(25, array_unique($semuaIds));
+    }
+
+    public function test_pagination_tidak_ditampilkan_saat_tugas_sepuluh_atau_kurang(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+
+        for ($i = 1; $i <= 3; $i++) {
+            $this->tugas($petugas, $this->laporan('LAP-KURANG-'.$i));
+        }
+
+        $respons = $this->actingAs($petugas)->get('/inspeksi/tugas');
+        $respons->assertOk()
+            ->assertSee('Menampilkan 1–3 dari 3 surat tugas')
+            ->assertDontSee('Sebelumnya')
+            ->assertDontSee('Berikutnya');
+
+        for ($i = 4; $i <= 10; $i++) {
+            $this->tugas($petugas, $this->laporan('LAP-KURANG-'.$i));
+        }
+
+        $respons = $this->actingAs($petugas)->get('/inspeksi/tugas');
+        $respons->assertOk()
+            ->assertSee('Menampilkan 1–10 dari 10 surat tugas')
+            ->assertSee('Detail')
+            ->assertDontSee('Sebelumnya')
+            ->assertDontSee('Berikutnya')
+            ->assertDontSee('Navigasi halaman');
+    }
+
+    public function test_pagination_daftar_tugas_tidak_memicu_query_n_plus_satu(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+
+        for ($i = 1; $i <= 15; $i++) {
+            $tugas = $this->tugas($petugas, $this->laporan('LAP-QUERY-'.$i));
+            $this->hasil($tugas, 1, HasilInspeksi::STATUS_DRAFT);
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->actingAs($petugas)->get('/inspeksi/tugas')->assertOk();
+
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        DB::disableQueryLog();
+
+        $this->assertLessThanOrEqual(2, $queries->filter(fn ($sql) => str_contains($sql, 'from "tugas_inspeksi"'))->count());
+        $this->assertLessThanOrEqual(1, $queries->filter(fn ($sql) => str_contains($sql, 'from "hasil_inspeksi"'))->count());
     }
 
     public function test_respons_json_tetap_memakai_kontrak_tahap_3c_1(): void
@@ -245,7 +375,7 @@ class InspeksiDaftarHtmlTest extends TestCase
             ->assertJsonPath('data.0.laporan.kode_laporan', 'LAP-JSON')
             ->assertJsonPath('data.0.hasil_terbaru.status_hasil', HasilInspeksi::STATUS_DRAFT)
             ->assertJsonPath('meta.current_page', 1)
-            ->assertJsonPath('meta.per_page', 15)
+            ->assertJsonPath('meta.per_page', 10)
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('meta.last_page', 1)
             ->assertJsonStructure([

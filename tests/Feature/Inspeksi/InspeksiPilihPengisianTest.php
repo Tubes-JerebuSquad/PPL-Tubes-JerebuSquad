@@ -8,6 +8,7 @@ use App\Models\Pengguna;
 use App\Models\Peran;
 use App\Models\TugasInspeksi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class InspeksiPilihPengisianTest extends TestCase
@@ -27,6 +28,138 @@ class InspeksiPilihPengisianTest extends TestCase
         $respons->assertSee('Tidak ada tugas inspeksi yang perlu diisi.');
         $respons->assertDontSee('Isi Hasil');
         $respons->assertDontSee('Lanjutkan Draf');
+        $respons->assertDontSee('dari 0 tugas');
+        $respons->assertDontSee('Navigasi halaman');
+        $respons->assertDontSee('Sebelumnya');
+    }
+
+    public function test_pagination_tidak_ditampilkan_saat_tugas_sepuluh_atau_kurang(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+
+        for ($i = 1; $i <= 10; $i++) {
+            $tugas = $this->tugas($petugas, $this->laporan('LAP-ISI-KURANG-'.$i));
+            if ($i % 2 === 0) {
+                $this->hasil($tugas, 1, HasilInspeksi::STATUS_DRAFT);
+            }
+        }
+
+        $respons = $this->actingAs($petugas)->get(route('inspeksi.tugas.isi'));
+        $respons->assertOk()
+            ->assertSee('Menampilkan 1–10 dari 10 tugas')
+            ->assertSee('Isi Hasil')
+            ->assertSee('Lanjutkan Draf')
+            ->assertDontSee('Sebelumnya')
+            ->assertDontSee('Berikutnya')
+            ->assertDontSee('Navigasi halaman');
+    }
+
+    public function test_pagination_menampilkan_sepuluh_tugas_per_halaman_dan_memfilter_status(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $petugasLain = $this->pengguna('Petugas Lapangan');
+
+        $tugas = [];
+        for ($i = 1; $i <= 15; $i++) {
+            $tugas[$i] = $this->tugas($petugas, $this->laporan(sprintf('LAP-ISI-HAL-%02d', $i)), [
+                'ditugaskan_pada' => now()->subMinutes(60 - $i),
+            ]);
+            if ($i % 2 === 0) {
+                $this->hasil($tugas[$i], 1, HasilInspeksi::STATUS_DRAFT);
+            }
+        }
+
+        // Tugas terbaru yang SUBMITTED dan tugas petugas lain harus diabaikan.
+        for ($i = 16; $i <= 18; $i++) {
+            $terkirim = $this->tugas($petugas, $this->laporan('LAP-ISI-SUBMIT-'.$i), [
+                'ditugaskan_pada' => now()->subMinutes(60 - $i),
+            ]);
+            $this->hasil($terkirim, 1, HasilInspeksi::STATUS_SUBMITTED);
+        }
+
+        $milikLain = $this->tugas($petugasLain, $this->laporan('LAP-ISI-LAIN'), [
+            'ditugaskan_pada' => now()->subMinute(),
+        ]);
+
+        $halaman1 = $this->actingAs($petugas)->get(route('inspeksi.tugas.isi'));
+        $halaman1->assertOk()
+            ->assertSee('Menampilkan 1–10 dari 15 tugas')
+            ->assertSee('LAP-ISI-HAL-15')
+            ->assertSee('LAP-ISI-HAL-06')
+            ->assertDontSee('LAP-ISI-HAL-05')
+            ->assertDontSee('LAP-ISI-SUBMIT-18')
+            ->assertDontSee('LAP-ISI-LAIN')
+            ->assertSee('Isi Hasil')
+            ->assertSee('Lanjutkan Draf')
+            ->assertSee('Sebelumnya')
+            ->assertSee('Berikutnya')
+            ->assertSee('Navigasi halaman')
+            ->assertSee('aria-current="page"', false)
+            ->assertSee('bg-rimba-700', false)
+            ->assertDontSee('rel="prev"', false)
+            ->assertSee('rel="next"', false);
+
+        $paginator1 = $halaman1->viewData('daftar');
+        $this->assertSame(10, $paginator1->perPage());
+        $this->assertSame(15, $paginator1->total());
+        $idsHalaman1 = $paginator1->getCollection()->pluck('tugas_inspeksi_id')->all();
+        $this->assertSame(
+            array_map(fn ($i) => $tugas[$i]->tugas_inspeksi_id, range(15, 6)),
+            $idsHalaman1,
+        );
+
+        $html1 = (string) $halaman1->getContent();
+        $this->assertTombolAksi($html1, route('inspeksi.tugas.form', $tugas[15]), 'Isi Hasil', 'btn-primary');
+        $this->assertTombolAksi($html1, route('inspeksi.tugas.form', $tugas[14]), 'Lanjutkan Draf', 'btn-secondary');
+
+        $halaman2 = $this->actingAs($petugas)->get(route('inspeksi.tugas.isi').'?page=2');
+        $halaman2->assertOk()
+            ->assertSee('Menampilkan 11–15 dari 15 tugas')
+            ->assertSee('LAP-ISI-HAL-05')
+            ->assertSee('LAP-ISI-HAL-01')
+            ->assertDontSee('LAP-ISI-HAL-06')
+            ->assertSee('Isi Hasil')
+            ->assertSee('Lanjutkan Draf')
+            ->assertSee('rel="prev"', false)
+            ->assertDontSee('rel="next"', false)
+            ->assertSee('aria-disabled="true"', false)
+            ->assertDontSee(route('inspeksi.tugas.form', $milikLain), false);
+
+        $paginator2 = $halaman2->viewData('daftar');
+        $idsHalaman2 = $paginator2->getCollection()->pluck('tugas_inspeksi_id')->all();
+        $this->assertSame(
+            array_map(fn ($i) => $tugas[$i]->tugas_inspeksi_id, range(5, 1)),
+            $idsHalaman2,
+        );
+        $this->assertSame([], array_intersect($idsHalaman1, $idsHalaman2));
+        $this->assertCount(15, array_unique(array_merge($idsHalaman1, $idsHalaman2)));
+
+        $html2 = (string) $halaman2->getContent();
+        $this->assertTombolAksi($html2, route('inspeksi.tugas.form', $tugas[5]), 'Isi Hasil', 'btn-primary');
+        $this->assertTombolAksi($html2, route('inspeksi.tugas.form', $tugas[4]), 'Lanjutkan Draf', 'btn-secondary');
+    }
+
+    public function test_pagination_input_hasil_tidak_memicu_query_n_plus_satu(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+
+        for ($i = 1; $i <= 15; $i++) {
+            $tugas = $this->tugas($petugas, $this->laporan('LAP-ISI-QUERY-'.$i));
+            if ($i % 2 === 0) {
+                $this->hasil($tugas, 1, HasilInspeksi::STATUS_DRAFT);
+            }
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->actingAs($petugas)->get(route('inspeksi.tugas.isi'))->assertOk();
+
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        DB::disableQueryLog();
+
+        $this->assertLessThanOrEqual(2, $queries->filter(fn ($sql) => str_contains($sql, 'from "tugas_inspeksi"'))->count());
+        $this->assertLessThanOrEqual(3, $queries->filter(fn ($sql) => str_contains($sql, 'from "hasil_inspeksi"'))->count());
     }
 
     public function test_satu_tugas_tanpa_hasil_menampilkan_tombol_isi_hasil(): void
@@ -42,6 +175,39 @@ class InspeksiPilihPengisianTest extends TestCase
         $respons->assertDontSee('Lanjutkan Draf');
         $respons->assertSee(route('inspeksi.tugas.form', $tugas), false);
         $respons->assertDontSee('href="'.route('inspeksi.tugas.show', $tugas).'"', false);
+
+        $this->assertTombolAksi(
+            (string) $respons->getContent(),
+            route('inspeksi.tugas.form', $tugas),
+            'Isi Hasil',
+            'btn-primary',
+        );
+    }
+
+    public function test_tugas_draf_menampilkan_tombol_lanjutkan_draf_bergaya_outline(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugas($petugas, $this->laporan('LAP-DRAF-OUTLINE'));
+        $this->hasil($tugas, 1, HasilInspeksi::STATUS_DRAFT);
+
+        $respons = $this->actingAs($petugas)->get(route('inspeksi.tugas.isi'));
+
+        $respons->assertOk();
+        $respons->assertSee('LAP-DRAF-OUTLINE');
+        $respons->assertSee('Lanjutkan Draf');
+        $respons->assertDontSee('Isi Hasil');
+
+        $html = (string) $respons->getContent();
+
+        $this->assertTombolAksi(
+            $html,
+            route('inspeksi.tugas.form', $tugas),
+            'Lanjutkan Draf',
+            'btn-secondary',
+        );
+
+        $this->assertStringContainsString('border-rimba-600', $html);
+        $this->assertStringContainsString('text-rimba-700', $html);
     }
 
     public function test_prioritas_tampil_sebagai_badge_berwarna_di_bawah_tenggat(): void
@@ -238,6 +404,14 @@ class InspeksiPilihPengisianTest extends TestCase
             $html,
             "Badge {$label} tidak tampil di bawah tenggat {$tanggal}.",
         );
+    }
+
+    private function assertTombolAksi(string $html, string $href, string $label, string $kelasTombol): void
+    {
+        $pola = '/<a href="'.preg_quote($href, '/').'" class="([^"]*)">.*?'.preg_quote($label, '/').'\s*<\/a>/s';
+
+        $this->assertSame(1, preg_match($pola, $html, $cocok), "Tombol {$label} dengan tujuan {$href} tidak ditemukan.");
+        $this->assertContains($kelasTombol, preg_split('/\s+/', trim($cocok[1])));
     }
 
     private function hasil(TugasInspeksi $tugas, int $nomorVersi, string $status): HasilInspeksi
