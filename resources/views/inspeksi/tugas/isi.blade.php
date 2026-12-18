@@ -18,7 +18,7 @@
             <div class="flex shrink-0 flex-wrap items-center gap-2">
                 <span class="inline-flex items-center gap-2 rounded-full bg-rimba-100 px-3 py-1.5 text-xs font-semibold text-rimba-700">
                     <span class="h-1.5 w-1.5 rounded-full bg-rimba-600" aria-hidden="true"></span>
-                    {{ $daftar->count() }} tugas
+                    {{ $daftar->total() }} tugas
                 </span>
                 <a href="{{ route('inspeksi.tugas.index') }}" class="btn-secondary whitespace-nowrap">
                     Daftar Surat Tugas
@@ -80,13 +80,27 @@
                                 </div>
                             </div>
 
-                            <a href="{{ route('inspeksi.tugas.form', $tugas) }}" class="btn-primary shrink-0 whitespace-nowrap">
-                                {{ $hasil ? 'Lanjutkan Draf' : 'Isi Hasil' }}
-                            </a>
+                            @if ($hasil)
+                                <a href="{{ route('inspeksi.tugas.form', $tugas) }}" class="btn-secondary shrink-0 whitespace-nowrap border-rimba-600 text-rimba-700 hover:bg-rimba-50">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+                                    </svg>
+                                    Lanjutkan Draf
+                                </a>
+                            @else
+                                <a href="{{ route('inspeksi.tugas.form', $tugas) }}" class="btn-primary shrink-0 whitespace-nowrap">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15" />
+                                    </svg>
+                                    Isi Hasil
+                                </a>
+                            @endif
                         </li>
                     @endforeach
                 </ul>
             @endif
+
+            <x-ui.pagination :paginator="$daftar" label="tugas" />
         </x-ui.card>
     </div>
 @endsection
