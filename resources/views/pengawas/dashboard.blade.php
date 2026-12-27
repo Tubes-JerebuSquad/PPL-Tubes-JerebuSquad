@@ -36,6 +36,8 @@
         </div>
     </div>
 
+    @include('pengawas._filter-rekap')
+
     <!-- Ringkasan Statistik Pengawas -->
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <!-- Total Laporan Masuk -->
@@ -76,6 +78,37 @@
         </div>
     </div>
 
+    <!-- Ringkasan laporan per status dan kategori -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="rounded-2xl border border-line bg-white p-6 shadow-sm">
+            <h2 class="text-base font-bold text-ink-900 mb-3">Laporan per Status</h2>
+            <div class="divide-y divide-line">
+                @forelse ($ringkasanStatus as $kodeStatus => $jumlah)
+                    <div class="flex items-center justify-between py-2.5">
+                        <x-ui.status-laporan :status="$kodeStatus" />
+                        <span class="text-sm font-bold text-ink-900">{{ $jumlah }}</span>
+                    </div>
+                @empty
+                    <p class="py-2 text-sm text-ink-400">Belum ada laporan masuk.</p>
+                @endforelse
+            </div>
+        </div>
+
+        <div class="rounded-2xl border border-line bg-white p-6 shadow-sm">
+            <h2 class="text-base font-bold text-ink-900 mb-3">Laporan per Kategori</h2>
+            <div class="divide-y divide-line">
+                @forelse ($ringkasanKategori as $kategoriLaporan => $jumlah)
+                    <div class="flex items-center justify-between py-2.5">
+                        <span class="text-sm font-medium text-ink-900">{{ \Illuminate\Support\Str::headline($kategoriLaporan) }}</span>
+                        <span class="text-sm font-bold text-ink-900">{{ $jumlah }}</span>
+                    </div>
+                @empty
+                    <p class="py-2 text-sm text-ink-400">Belum ada laporan masuk.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+
     <!-- Modul Cepat Pengawas -->
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <!-- Modul Tindakan Cepat -->
@@ -91,13 +124,13 @@
                     <span class="font-semibold text-sm text-ink-900 block">Verifikasi Aduan Warga</span>
                     <span class="text-xs text-ink-500 block mt-0.5">Periksa bukti foto dan kesesuaian koordinat laporan</span>
                 </a>
-                <a href="{{ route('pengawas.penugasan.index') }}" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
+                <a href="#" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
                     <span class="font-semibold text-sm text-ink-900 block">Tugaskan Petugas Lapangan</span>
                     <span class="text-xs text-ink-500 block mt-0.5">Terbitkan surat penugasan inspeksi ke titik insiden</span>
                 </a>
-                <a href="#" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
-                    <span class="font-semibold text-sm text-ink-900 block">Peta Kawasan & Titik Panas</span>
-                    <span class="text-xs text-ink-500 block mt-0.5">Analisis spasial persebaran hotspot dan batas kawasan</span>
+                <a href="{{ route('pengawas.analisis-wilayah.index') }}" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
+                    <span class="font-semibold text-sm text-ink-900 block">Analisis Spasial per Wilayah</span>
+                    <span class="text-xs text-ink-500 block mt-0.5">Ringkasan laporan, hotspot, kawasan, dan konservasi</span>
                 </a>
             </div>
         </div>
@@ -114,8 +147,9 @@
                     <table class="w-full text-left text-sm">
                         <thead class="border-b border-line bg-rimba-50/50 text-xs uppercase text-ink-400">
                             <tr>
-                                <th class="py-2.5 px-3">ID</th>
-                                <th class="py-2.5 px-3">Judul Laporan</th>
+                                <th class="py-2.5 px-3">Kode</th>
+                                <th class="py-2.5 px-3">Kategori</th>
+                                <th class="py-2.5 px-3">Pelapor</th>
                                 <th class="py-2.5 px-3">Status</th>
                                 <th class="py-2.5 px-3">Waktu</th>
                             </tr>
@@ -123,14 +157,16 @@
                         <tbody class="divide-y divide-line">
                             @foreach ($laporanTerbaru as $lap)
                                 <tr class="hover:bg-rimba-50/40">
-                                    <td class="py-3 px-3 font-mono text-xs text-ink-500">{{ data_get($lap, 'kode_laporan') ?? data_get($lap, 'laporan_id') ?? '-' }}</td>
-                                    <td class="py-3 px-3 font-medium text-ink-900">{{ data_get($lap, 'kategori') ?? 'Laporan Lingkungan' }}</td>
-                                    <td class="py-3 px-3">
-                                        <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                            {{ strtoupper(str_replace('_', ' ', (string) (data_get($lap, 'status_laporan') ?? 'MENUNGGU'))) }}
-                                        </span>
+                                    <td class="py-3 px-3 font-mono text-xs text-ink-500">{{ $lap->kode_laporan }}</td>
+                                    <td class="py-3 px-3 font-medium text-ink-900">{{ \Illuminate\Support\Str::headline($lap->kategori ?? 'Laporan Lingkungan') }}</td>
+                                    <td class="py-3 px-3 text-xs text-ink-500">
+                                        {{ $lap->nama_pelapor ?? '-' }}
+                                        <span class="block text-ink-400">{{ $lap->nama_wilayah ?? '-' }}</span>
                                     </td>
-                                    <td class="py-3 px-3 text-xs text-ink-400">{{ data_get($lap, 'dibuat_pada') ?? '-' }}</td>
+                                    <td class="py-3 px-3">
+                                        <x-ui.status-laporan :status="$lap->status_laporan" />
+                                    </td>
+                                    <td class="py-3 px-3 text-xs text-ink-400">{{ $lap->dibuat_pada ? \Illuminate\Support\Carbon::parse($lap->dibuat_pada)->format('d M Y H:i') : '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
