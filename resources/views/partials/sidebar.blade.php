@@ -75,6 +75,12 @@
                 'ikon' => 'map',
             ],
             [
+                'label' => 'Analisis Wilayah',
+                'route' => 'pengawas.analisis-wilayah.index',
+                'pola' => 'pengawas.analisis-wilayah.*',
+                'ikon' => 'chart',
+            ],
+            [
                 'label' => 'Verifikasi Laporan',
                 'route' => null,
                 'pola' => null,

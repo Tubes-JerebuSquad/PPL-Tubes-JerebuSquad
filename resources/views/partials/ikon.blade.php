@@ -68,6 +68,15 @@
         </svg>
         @break
 
+    @case('chart')
+        <svg class="{{ $kelas }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5h16" />
+            <path d="M7 16v-5" />
+            <path d="M12 16V7" />
+            <path d="M17 16v-8" />
+        </svg>
+        @break
+
     @default
         <svg class="{{ $kelas }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <circle cx="12" cy="12" r="8" />
