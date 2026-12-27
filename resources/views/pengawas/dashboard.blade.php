@@ -91,7 +91,7 @@
                     <span class="font-semibold text-sm text-ink-900 block">Verifikasi Aduan Warga</span>
                     <span class="text-xs text-ink-500 block mt-0.5">Periksa bukti foto dan kesesuaian koordinat laporan</span>
                 </a>
-                <a href="#" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
+                <a href="{{ route('pengawas.penugasan.index') }}" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
                     <span class="font-semibold text-sm text-ink-900 block">Tugaskan Petugas Lapangan</span>
                     <span class="text-xs text-ink-500 block mt-0.5">Terbitkan surat penugasan inspeksi ke titik insiden</span>
                 </a>
@@ -123,14 +123,14 @@
                         <tbody class="divide-y divide-line">
                             @foreach ($laporanTerbaru as $lap)
                                 <tr class="hover:bg-rimba-50/40">
-                                    <td class="py-3 px-3 font-mono text-xs text-ink-500">#{{ $lap->nomor_laporan ?? $lap->id }}</td>
-                                    <td class="py-3 px-3 font-medium text-ink-900">{{ $lap->kategori ?? 'Laporan Lingkungan' }}</td>
+                                    <td class="py-3 px-3 font-mono text-xs text-ink-500">{{ data_get($lap, 'kode_laporan') ?? data_get($lap, 'laporan_id') ?? '-' }}</td>
+                                    <td class="py-3 px-3 font-medium text-ink-900">{{ data_get($lap, 'kategori') ?? 'Laporan Lingkungan' }}</td>
                                     <td class="py-3 px-3">
                                         <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                            {{ strtoupper($lap->status_laporan ?? 'MENUNGGU') }}
+                                            {{ strtoupper(str_replace('_', ' ', (string) (data_get($lap, 'status_laporan') ?? 'MENUNGGU'))) }}
                                         </span>
                                     </td>
-                                    <td class="py-3 px-3 text-xs text-ink-400">{{ $lap->dibuat_pada ?? '-' }}</td>
+                                    <td class="py-3 px-3 text-xs text-ink-400">{{ data_get($lap, 'dibuat_pada') ?? '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
