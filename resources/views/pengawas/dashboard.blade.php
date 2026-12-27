@@ -128,9 +128,9 @@
                     <span class="font-semibold text-sm text-ink-900 block">Tugaskan Petugas Lapangan</span>
                     <span class="text-xs text-ink-500 block mt-0.5">Terbitkan surat penugasan inspeksi ke titik insiden</span>
                 </a>
-                <a href="#" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
-                    <span class="font-semibold text-sm text-ink-900 block">Peta Kawasan & Titik Panas</span>
-                    <span class="text-xs text-ink-500 block mt-0.5">Analisis spasial persebaran hotspot dan batas kawasan</span>
+                <a href="{{ route('pengawas.analisis-wilayah.index') }}" class="block p-3 rounded-xl border border-line hover:border-rimba-500 hover:bg-rimba-50/50 transition">
+                    <span class="font-semibold text-sm text-ink-900 block">Analisis Spasial per Wilayah</span>
+                    <span class="text-xs text-ink-500 block mt-0.5">Ringkasan laporan, hotspot, kawasan, dan konservasi</span>
                 </a>
             </div>
         </div>
