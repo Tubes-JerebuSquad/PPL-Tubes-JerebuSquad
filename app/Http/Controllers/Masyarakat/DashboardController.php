@@ -10,6 +10,12 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    private const STATUS_DIPROSES = ['MENUNGGU_VERIFIKASI', 'DIVERIFIKASI', 'DALAM_INSPEKSI'];
+
+    private const STATUS_PERLU_PERBAIKAN = ['DIKEMBALIKAN', 'PERLU_PERBAIKAN'];
+
+    private const STATUS_SELESAI = ['SELESAI'];
+
     /**
      * Menampilkan dashboard utama untuk peran Masyarakat / Warga.
      */
@@ -23,42 +29,28 @@ class DashboardController extends Controller
 
         $userId = $pengguna->pengguna_id;
 
-        $laporanSaya = Schema::hasTable('laporan')
-            ? DB::table('laporan')->where('pelapor_id', $userId)->count()
-            : 0;
+        // Nilai status dibandingkan dalam huruf besar agar data lama/baru tetap terhitung.
+        $laporanSaya = fn () => DB::table('laporan')->where('pelapor_id', $userId);
+        $hitung = fn (array $status) => $laporanSaya()
+            ->whereIn(DB::raw('UPPER(status_laporan)'), $status)
+            ->count();
 
-        $laporanDiproses = Schema::hasTable('laporan')
-            ? DB::table('laporan')
-                ->where('pelapor_id', $userId)
-                ->whereIn('status_laporan', ['menunggu_verifikasi', 'MENUNGGU_VERIFIKASI', 'diverifikasi', 'DIVERIFIKASI', 'dalam_inspeksi', 'DALAM_INSPEKSI'])
-                ->count()
-            : 0;
-
-        $laporanSelesai = Schema::hasTable('laporan')
-            ? DB::table('laporan')
-                ->where('pelapor_id', $userId)
-                ->whereIn('status_laporan', ['selesai', 'SELESAI'])
-                ->count()
-            : 0;
-
-        $kegiatanKonservasi = Schema::hasTable('kegiatan_konservasi')
-            ? DB::table('kegiatan_konservasi')->count()
-            : 0;
-
-        $riwayatLaporan = Schema::hasTable('laporan')
-            ? DB::table('laporan')
-                ->where('pelapor_id', $userId)
-                ->orderByDesc('dibuat_pada')
-                ->take(5)
-                ->get()
-            : collect();
+        $riwayatLaporan = $laporanSaya()
+            ->select(['laporan_id', 'kode_laporan', 'kategori', 'status_laporan', 'dibuat_pada'])
+            ->orderByDesc('dibuat_pada')
+            ->orderByDesc('laporan_id')
+            ->limit(5)
+            ->get();
 
         return view('masyarakat.dashboard', [
             'warga' => $pengguna,
-            'laporanSaya' => $laporanSaya,
-            'laporanDiproses' => $laporanDiproses,
-            'laporanSelesai' => $laporanSelesai,
-            'kegiatanKonservasi' => $kegiatanKonservasi,
+            'laporanSaya' => $laporanSaya()->count(),
+            'laporanDiproses' => $hitung(self::STATUS_DIPROSES),
+            'laporanPerluPerbaikan' => $hitung(self::STATUS_PERLU_PERBAIKAN),
+            'laporanSelesai' => $hitung(self::STATUS_SELESAI),
+            'kegiatanKonservasi' => Schema::hasTable('kegiatan_konservasi')
+                ? DB::table('kegiatan_konservasi')->count()
+                : 0,
             'riwayatLaporan' => $riwayatLaporan,
         ]);
     }

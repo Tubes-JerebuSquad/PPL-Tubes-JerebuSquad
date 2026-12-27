@@ -163,13 +163,63 @@
                         <span id="count-laporan" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rimba-50 text-ink-700 border border-line">5</span>
                     </label>
 
-                    <label class="flex items-center justify-between cursor-pointer group select-none">
-                        <span class="flex items-center gap-2.5">
-                            <input type="checkbox" id="layer-hotspot" checked onchange="RW_GIS.toggleMapLayer('hotspot', this.checked)" class="rw-checkbox" />
-                            <span class="font-medium text-ink-800 group-hover:text-rimba-900">Titik panas</span>
-                        </span>
-                        <span id="count-hotspot" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rimba-50 text-ink-700 border border-line">5</span>
-                    </label>
+                    <div class="space-y-1.5">
+                        <label class="flex items-center justify-between cursor-pointer group select-none">
+                            <span class="flex items-center gap-2.5">
+                                <input type="checkbox" id="layer-hotspot" checked onchange="RW_GIS.toggleMapLayer('hotspot', this.checked)" class="rw-checkbox" />
+                                <span class="font-medium text-ink-800 group-hover:text-rimba-900">Titik panas</span>
+                            </span>
+                            <span id="count-hotspot" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rimba-50 text-ink-700 border border-line">{{ count($hotspots ?? []) }}</span>
+                        </label>
+
+                        <div class="ml-7 space-y-1.5 text-[11px]">
+                            <p class="text-ink-500">
+                                Diperbarui/Dikonfirmasi:
+                                <span class="font-semibold text-ink-700">
+                                    {{ isset($hotspotLatestUpdated) && $hotspotLatestUpdated ? $hotspotLatestUpdated->copy()->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB' : 'Belum dikonfirmasi' }}
+                                </span>
+                            </p>
+
+                            @if (! empty($hasStaleHotspotSource))
+                                <div class="inline-flex items-center gap-1 rounded-full bg-amber-soft px-2 py-0.5 text-[10px] font-bold text-amber-ink">
+                                    <span>Peringatan: Ada sumber Data Usang (STALE)</span>
+                                </div>
+                            @endif
+
+                            @if (isset($hotspotSources) && $hotspotSources->isNotEmpty())
+                                <ul class="space-y-1">
+                                    @foreach ($hotspotSources as $sumberHotspot)
+                                        @php
+                                            $statusSumber = $sumberHotspot->statusKebaruanEnum();
+                                            $kelasSumberBadge = match ($statusSumber) {
+                                                \App\Enums\StatusKebaruan::FRESH => 'bg-rimba-100 text-rimba-700',
+                                                \App\Enums\StatusKebaruan::STALE => 'bg-amber-soft text-amber-ink',
+                                                default => 'bg-rimba-50 text-ink-500 ring-1 ring-line',
+                                            };
+                                        @endphp
+                                        <li class="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-line bg-rimba-50/40 px-2 py-1">
+                                            <span class="font-medium text-ink-700 truncate max-w-[140px]" title="{{ $sumberHotspot->nama_sumber }}">
+                                                {{ $sumberHotspot->nama_sumber }}
+                                            </span>
+                                            <span class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold {{ $kelasSumberBadge }}">
+                                                {{ $statusSumber->label() }}
+                                            </span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @endif
+
+                            <p class="rounded-lg border border-[#F3E2BE] bg-[#FDF6E7] px-2.5 py-1.5 text-[10px] leading-relaxed text-[#8A6116]">
+                                Titik panas adalah indikasi awal anomali suhu permukaan, bukan konfirmasi kejadian kebakaran.
+                            </p>
+
+                            @if (! empty($hotspots))
+                                <button type="button" onclick="RW_GIS.fitHotspotsBounds()" class="text-[11px] font-semibold text-rimba-600 hover:text-rimba-700 hover:underline">
+                                    Fokus ke sebaran titik panas &rarr;
+                                </button>
+                            @endif
+                        </div>
+                    </div>
 
                     <label class="flex items-center justify-between cursor-pointer group select-none">
                         <span class="flex items-center gap-2.5">
@@ -273,6 +323,9 @@
             roleLabel: @json($roleLabel),
             userName: @json($namaLengkap),
             csrfToken: @json(csrf_token()),
+            hasDbHotspots: @json($hasDbHotspots ?? false),
+            hotspots: @json($hotspots ?? []),
+            selectedHotspotId: @json($selectedHotspotId ?? null),
         };
     </script>
 

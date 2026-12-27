@@ -11,12 +11,18 @@
 
 @section('content')
     <div class="mx-auto max-w-3xl">
-        <a href="{{ route('edukasi.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 transition hover:text-rimba-600">
-            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 5 7 10l5 5" />
-            </svg>
-            Kembali ke materi edukasi
-        </a>
+        <div class="flex items-center justify-between gap-3">
+            <a href="{{ route('edukasi.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 transition hover:text-rimba-600">
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5 7 10l5 5" />
+                </svg>
+                Kembali ke materi edukasi
+            </a>
+
+            @guest
+                <a href="{{ route('login') }}" class="btn-secondary shrink-0">Masuk</a>
+            @endguest
+        </div>
 
         <article class="mt-5 space-y-6">
             <x-ui.card class="p-6 sm:p-8">

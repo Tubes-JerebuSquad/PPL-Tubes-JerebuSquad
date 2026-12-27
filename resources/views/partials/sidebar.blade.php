@@ -24,6 +24,12 @@
                 'ikon' => 'database',
             ],
             [
+                'label' => 'Titik Panas',
+                'route' => 'admin.titik-panas.index',
+                'pola' => 'admin.titik-panas.*',
+                'ikon' => 'flame',
+            ],
+            [
                 'label' => 'Sumber Data',
                 'route' => 'katalog.sumber-data.index',
                 'pola' => 'katalog.sumber-data.*',
@@ -51,6 +57,12 @@
                 'ikon' => 'grid',
             ],
             [
+                'label' => 'Tugas Inspeksi',
+                'route' => 'inspeksi.tugas.index',
+                'pola' => 'inspeksi.tugas.*',
+                'ikon' => 'database',
+            ],
+            [
                 'label' => 'Rencana Kegiatan',
                 'route' => 'pengawas.kegiatan.index',
                 'pola' => 'pengawas.kegiatan.*',
@@ -61,6 +73,12 @@
                 'route' => 'peta.index',
                 'pola' => 'peta.*',
                 'ikon' => 'map',
+            ],
+            [
+                'label' => 'Analisis Wilayah',
+                'route' => 'pengawas.analisis-wilayah.index',
+                'pola' => 'pengawas.analisis-wilayah.*',
+                'ikon' => 'chart',
             ],
             [
                 'label' => 'Verifikasi Laporan',
@@ -109,8 +127,8 @@
             ],
             [
                 'label' => 'Input Hasil Lapangan',
-                'route' => null,
-                'pola' => null,
+                'route' => 'inspeksi.tugas.isi',
+                'pola' => ['inspeksi.tugas.isi', 'inspeksi.tugas.form'],
                 'ikon' => 'map',
             ],
             [

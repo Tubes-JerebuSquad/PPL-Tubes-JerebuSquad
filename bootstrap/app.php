@@ -3,6 +3,7 @@
 use App\Http\Middleware\HanyaAdmin;
 use App\Http\Middleware\HanyaMasyarakat;
 use App\Http\Middleware\HanyaPengawas;
+use App\Http\Middleware\HanyaPetugasLapangan;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => HanyaAdmin::class,
             'masyarakat' => HanyaMasyarakat::class,
             'pengawas' => HanyaPengawas::class,
+            'petugas-lapangan' => HanyaPetugasLapangan::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

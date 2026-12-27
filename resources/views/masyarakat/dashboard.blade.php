@@ -48,6 +48,13 @@
         </div>
     </div>
 
+    @if (($laporanPerluPerbaikan ?? 0) > 0)
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800" role="status">
+            <strong>{{ $laporanPerluPerbaikan }} laporan perlu diperbaiki.</strong>
+            Pengawas meminta Anda melengkapi laporan tersebut. Cek statusnya di tabel riwayat di bawah.
+        </div>
+    @endif
+
     <!-- Ringkasan Statistik Partisipasi Warga -->
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <!-- Laporan Saya -->
@@ -113,6 +120,14 @@
                     </p>
                 </div>
             </div>
+            <div class="mt-4 border-t border-line pt-4">
+                <a href="{{ route('edukasi.index') }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-rimba-700 transition hover:text-rimba-600">
+                    Baca Materi Edukasi
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 5l5 5-5 5" />
+                    </svg>
+                </a>
+            </div>
         </div>
 
         <!-- Tabel Riwayat Aduan Saya -->
@@ -131,7 +146,7 @@
                         <thead class="border-b border-line bg-rimba-50/50 text-xs uppercase text-ink-400">
                             <tr>
                                 <th class="py-2.5 px-3">Kode</th>
-                                <th class="py-2.5 px-3">Judul Aduan</th>
+                                <th class="py-2.5 px-3">Kategori</th>
                                 <th class="py-2.5 px-3">Status</th>
                                 <th class="py-2.5 px-3">Tanggal Lapor</th>
                             </tr>
@@ -163,7 +178,7 @@
                                             @endif
                                         </div>
                                     </td>
-                                    <td class="py-3 px-3 text-xs text-ink-400">{{ $item->dibuat_pada ?? '-' }}</td>
+                                    <td class="py-3 px-3 text-xs text-ink-400">{{ $item->dibuat_pada ? \Illuminate\Support\Carbon::parse($item->dibuat_pada)->format('d M Y H:i') : '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
