@@ -2,6 +2,7 @@
     $riwayat = $kegiatan->hasilKegiatan;
     $terakhir = $riwayat->first();
     $bolehCatat = in_array($kegiatan->status_kegiatan, [\App\Enums\StatusKegiatan::DITERBITKAN, \App\Enums\StatusKegiatan::BERLANGSUNG], true);
+    $bolehSelesai = $kegiatan->status_kegiatan === \App\Enums\StatusKegiatan::BERLANGSUNG && $riwayat->isNotEmpty();
     $kelas = 'field-input mt-1.5 block w-full rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-sm text-ink-900';
     $angka = [
         'area_terealisasi' => 'Luas area terealisasi',
@@ -49,6 +50,24 @@
             </label>
             <div><button type="submit" class="btn-primary">Simpan Realisasi</button></div>
         </form>
+    </x-ui.card>
+@endif
+
+@if ($bolehSelesai)
+    <x-ui.card class="mt-4 p-5">
+        <h2 class="font-semibold">Selesaikan Kegiatan</h2>
+        <p class="text-sm opacity-70">Setelah ditandai selesai, realisasi baru tidak dapat lagi dicatat.</p>
+        <form method="POST" action="{{ route('pengawas.kegiatan.selesai', $kegiatan) }}" class="mt-3">
+            @csrf
+            @method('PATCH')
+            <button type="submit" class="btn-secondary" onclick="return confirm('Tandai kegiatan ini sebagai selesai?')">
+                Tandai Selesai
+            </button>
+        </form>
+    </x-ui.card>
+@elseif ($kegiatan->status_kegiatan === \App\Enums\StatusKegiatan::SELESAI)
+    <x-ui.card class="mt-4 p-5">
+        <p class="text-sm opacity-70">Kegiatan sudah ditandai selesai. Pencatatan realisasi baru dikunci.</p>
     </x-ui.card>
 @endif
 

@@ -35,4 +35,29 @@ class RealisasiController extends Controller
             ->route('pengawas.kegiatan.show', $kegiatan)
             ->with('status', 'Realisasi berhasil dicatat.');
     }
+
+    public function selesai(KegiatanKonservasi $kegiatan): RedirectResponse
+    {
+        DB::transaction(function () use ($kegiatan): void {
+            $terkunci = KegiatanKonservasi::lockForUpdate()->findOrFail($kegiatan->getKey());
+
+            abort_unless(
+                $terkunci->status_kegiatan === StatusKegiatan::BERLANGSUNG,
+                403,
+                'Hanya kegiatan yang sedang berlangsung yang dapat ditandai selesai.'
+            );
+
+            abort_if(
+                ! $terkunci->hasilKegiatan()->exists(),
+                422,
+                'Catat minimal satu realisasi sebelum menandai kegiatan selesai.'
+            );
+
+            $terkunci->update(['status_kegiatan' => StatusKegiatan::SELESAI->value]);
+        });
+
+        return redirect()
+            ->route('pengawas.kegiatan.show', $kegiatan)
+            ->with('status', 'Kegiatan ditandai selesai.');
+    }
 }
