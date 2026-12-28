@@ -14,4 +14,7 @@ Route::middleware(['auth', 'pengawas'])->prefix('pengawas')->name('pengawas.')->
 
     Route::patch('kegiatan/{kegiatan}/batalkan', [KegiatanController::class, 'batalkan'])
         ->name('kegiatan.batalkan');
+
+    Route::post('kegiatan/{kegiatan}/realisasi', [\App\Http\Controllers\Pengawas\RealisasiController::class, 'store'])
+    ->name('kegiatan.realisasi.store');
 });
