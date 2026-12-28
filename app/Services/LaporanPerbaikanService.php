@@ -36,75 +36,14 @@ class LaporanPerbaikanService
         $pathBaruTersimpan = [];
 
         try {
-            return DB::transaction(function () use (
+            return DB::transaction(fn (): Laporan => $this->jalankanTransaksiPerbaikan(
                 $laporan,
                 $pelapor,
                 $data,
                 $fileFoto,
                 $pertahankanMediaIds,
-                &$pathBaruTersimpan,
-            ): Laporan {
-                $laporanTerkunci = Laporan::query()
-                    ->where('laporan_id', $laporan->laporan_id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                if (! $laporanTerkunci->milikPengguna($pelapor) || ! $laporanTerkunci->bisaDiubahPelapor()) {
-                    throw new LaporanTerkunciException;
-                }
-
-                $statusSebelumnya = (string) $laporanTerkunci->status_laporan;
-                $nomorBerikutnya = $this->siapkanNomorRevisiBerikutnya($laporanTerkunci, $pelapor);
-                $lokasi = LokasiSpasial::ekspresiTitik((float) $data['latitude'], (float) $data['longitude']);
-                $sekarang = now();
-
-                $revisiBaru = new RevisiLaporan([
-                    'laporan_id' => $laporanTerkunci->laporan_id,
-                    'nomor_revisi' => $nomorBerikutnya,
-                    'diedit_oleh' => $pelapor->pengguna_id,
-                    'kategori' => $data['kategori'],
-                    'deskripsi' => $data['deskripsi'],
-                    'insiden_pada' => $data['insiden_pada'] ?? null,
-                    'alasan_revisi' => $data['alasan_revisi'] ?? null,
-                ]);
-                $revisiBaru->forceFill([
-                    'lokasi' => $lokasi,
-                    'dibuat_pada' => $sekarang,
-                ])->save();
-
-                $this->lampirkanFotoRevisi(
-                    $laporanTerkunci,
-                    $revisiBaru,
-                    $pelapor,
-                    $fileFoto,
-                    $pertahankanMediaIds,
-                    $pathBaruTersimpan,
-                );
-
-                $laporanTerkunci->forceFill([
-                    'kategori' => $data['kategori'],
-                    'deskripsi' => $data['deskripsi'],
-                    'wilayah_id' => $data['wilayah_id'],
-                    'kawasan_id' => $data['kawasan_id'] ?? null,
-                    'lokasi' => $lokasi,
-                    'insiden_pada' => $data['insiden_pada'] ?? null,
-                    'status_laporan' => Laporan::STATUS_MENUNGGU_VERIFIKASI,
-                    'diserahkan_pada' => $sekarang,
-                    'diperbarui_pada' => $sekarang,
-                ])->save();
-
-                PeristiwaLaporan::create([
-                    'laporan_id' => $laporanTerkunci->laporan_id,
-                    'aktor_id' => $pelapor->pengguna_id,
-                    'jenis_peristiwa' => 'PERBAIKAN_DIKIRIM',
-                    'status_lama' => $statusSebelumnya,
-                    'status_baru' => Laporan::STATUS_MENUNGGU_VERIFIKASI,
-                    'catatan_peristiwa' => 'Pelapor mengirim ulang perbaikan laporan (Revisi #'.$nomorBerikutnya.').',
-                    'terjadi_pada' => $sekarang,
-                ]);
-
-                return $laporanTerkunci->refresh();
-            });
+                $pathBaruTersimpan,
+            ));
         } catch (Throwable $exception) {
             if ($pathBaruTersimpan !== []) {
                 Storage::disk('local')->delete($pathBaruTersimpan);
@@ -112,6 +51,84 @@ class LaporanPerbaikanService
 
             throw $exception;
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<int, UploadedFile>  $fileFoto
+     * @param  array<int, int|string>  $pertahankanMediaIds
+     * @param  array<int, string>  $pathBaruTersimpan
+     *
+     * @throws LaporanTerkunciException
+     */
+    private function jalankanTransaksiPerbaikan(
+        Laporan $laporan,
+        Pengguna $pelapor,
+        array $data,
+        array $fileFoto,
+        array $pertahankanMediaIds,
+        array &$pathBaruTersimpan,
+    ): Laporan {
+        $laporanTerkunci = Laporan::query()
+            ->where('laporan_id', $laporan->laporan_id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if (! $laporanTerkunci->milikPengguna($pelapor) || ! $laporanTerkunci->bisaDiubahPelapor()) {
+            throw new LaporanTerkunciException;
+        }
+
+        $statusSebelumnya = (string) $laporanTerkunci->status_laporan;
+        $nomorBerikutnya = $this->siapkanNomorRevisiBerikutnya($laporanTerkunci, $pelapor);
+        $lokasi = LokasiSpasial::ekspresiTitik((float) $data['latitude'], (float) $data['longitude']);
+        $sekarang = now();
+
+        $revisiBaru = new RevisiLaporan([
+            'laporan_id' => $laporanTerkunci->laporan_id,
+            'nomor_revisi' => $nomorBerikutnya,
+            'diedit_oleh' => $pelapor->pengguna_id,
+            'kategori' => $data['kategori'],
+            'deskripsi' => $data['deskripsi'],
+            'insiden_pada' => $data['insiden_pada'] ?? null,
+            'alasan_revisi' => $data['alasan_revisi'] ?? null,
+        ]);
+        $revisiBaru->forceFill([
+            'lokasi' => $lokasi,
+            'dibuat_pada' => $sekarang,
+        ])->save();
+
+        $this->lampirkanFotoRevisi(
+            $laporanTerkunci,
+            $revisiBaru,
+            $pelapor,
+            $fileFoto,
+            $pertahankanMediaIds,
+            $pathBaruTersimpan,
+        );
+
+        $laporanTerkunci->forceFill([
+            'kategori' => $data['kategori'],
+            'deskripsi' => $data['deskripsi'],
+            'wilayah_id' => $data['wilayah_id'],
+            'kawasan_id' => $data['kawasan_id'] ?? null,
+            'lokasi' => $lokasi,
+            'insiden_pada' => $data['insiden_pada'] ?? null,
+            'status_laporan' => Laporan::STATUS_MENUNGGU_VERIFIKASI,
+            'diserahkan_pada' => $sekarang,
+            'diperbarui_pada' => $sekarang,
+        ])->save();
+
+        PeristiwaLaporan::create([
+            'laporan_id' => $laporanTerkunci->laporan_id,
+            'aktor_id' => $pelapor->pengguna_id,
+            'jenis_peristiwa' => 'PERBAIKAN_DIKIRIM',
+            'status_lama' => $statusSebelumnya,
+            'status_baru' => Laporan::STATUS_MENUNGGU_VERIFIKASI,
+            'catatan_peristiwa' => 'Pelapor mengirim ulang perbaikan laporan (Revisi #'.$nomorBerikutnya.').',
+            'terjadi_pada' => $sekarang,
+        ]);
+
+        return $laporanTerkunci->refresh();
     }
 
     /**

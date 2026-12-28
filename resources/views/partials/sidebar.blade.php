@@ -88,8 +88,8 @@
             ],
             [
                 'label' => 'Penugasan Lapangan',
-                'route' => null,
-                'pola' => null,
+                'route' => 'pengawas.penugasan.index',
+                'pola' => 'pengawas.penugasan*',
                 'ikon' => 'users',
             ],
             [
@@ -121,8 +121,8 @@
             ],
             [
                 'label' => 'Surat Tugas Inspeksi',
-                'route' => 'inspeksi.tugas.index',
-                'pola' => ['inspeksi.tugas.index', 'inspeksi.tugas.show', 'inspeksi.tugas.hasil'],
+                'route' => 'petugas.tugas.index',
+                'pola' => 'petugas.tugas*',
                 'ikon' => 'database',
             ],
             [
