@@ -67,3 +67,4 @@ require __DIR__.'/partisipasi.php';
 require __DIR__.'/digitasi_batas_kawasan.php';
 require __DIR__.'/edukasi.php';
 require __DIR__.'/inspeksi.php';
+require __DIR__.'/penugasan.php';
