@@ -8,7 +8,7 @@ body {
   overflow-x: hidden;
 }
 
-/* Latar belakang gradasi alam yang bergeser lembut */
+/* Latar belakang gradasi alam yang ringan (tanpa animasi repaint body) */
 .login-bg-mesh {
   background:
     radial-gradient(at 12% 18%, rgba(203, 232, 212, 0.72) 0px, transparent 52%),
@@ -16,48 +16,39 @@ body {
     radial-gradient(at 82% 84%, rgba(182, 215, 168, 0.45) 0px, transparent 55%),
     radial-gradient(at 16% 86%, rgba(232, 242, 236, 0.9) 0px, transparent 52%),
     linear-gradient(135deg, #FAF9F5 0%, #F1F6F1 50%, #F7F5ED 100%);
-  background-size: 140% 140%;
-  animation: meshShift 18s ease-in-out infinite alternate;
 }
 
-@keyframes meshShift {
-  0% { background-position: 0% 0%; }
-  100% { background-position: 100% 100%; }
-}
-
-/* Orbs cahaya hutan melayang */
+/* Orbs cahaya hutan melayang (radial-gradient halus, tanpa filter blur berat) */
 .ambient-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(64px);
-  will-change: transform;
   pointer-events: none;
 }
 
 .orb-1 {
-  width: 28rem;
-  height: 28rem;
-  top: -8rem;
-  left: -7rem;
-  background: radial-gradient(circle, rgba(127, 164, 137, 0.42), rgba(232, 242, 236, 0.1));
+  width: 38rem;
+  height: 38rem;
+  top: -12rem;
+  left: -10rem;
+  background: radial-gradient(circle, rgba(127, 164, 137, 0.34) 0%, rgba(203, 232, 212, 0.14) 40%, transparent 72%);
   animation: orbFloatA 16s ease-in-out infinite;
 }
 
 .orb-2 {
-  width: 30rem;
-  height: 30rem;
-  bottom: -10rem;
-  right: -8rem;
-  background: radial-gradient(circle, rgba(45, 107, 75, 0.22), rgba(225, 238, 229, 0.08));
+  width: 40rem;
+  height: 40rem;
+  bottom: -14rem;
+  right: -12rem;
+  background: radial-gradient(circle, rgba(45, 107, 75, 0.2) 0%, rgba(203, 232, 212, 0.1) 42%, transparent 72%);
   animation: orbFloatB 20s ease-in-out infinite;
 }
 
 .orb-3 {
-  width: 20rem;
-  height: 20rem;
-  top: 42%;
-  left: 44%;
-  background: radial-gradient(circle, rgba(182, 215, 168, 0.34), transparent 70%);
+  width: 28rem;
+  height: 28rem;
+  top: 38%;
+  left: 42%;
+  background: radial-gradient(circle, rgba(182, 215, 168, 0.3) 0%, rgba(232, 242, 236, 0.08) 45%, transparent 72%);
   animation: orbFloatC 14s ease-in-out infinite;
 }
 
