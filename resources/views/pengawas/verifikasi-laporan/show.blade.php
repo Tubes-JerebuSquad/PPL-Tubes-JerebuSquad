@@ -19,7 +19,7 @@
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('pengawas.verifikasi-laporan.index') }}" class="btn-secondary">Kembali</a>
             @if ($laporan->status_laporan === \App\Enums\StatusLaporan::DIVERIFIKASI->value)
-                <a href="{{ route('pengawas.penugasan.laporan.create', $laporan) }}" class="btn-primary">
+                <a href="{{ route('pengawas.penugasan.create', $laporan) }}" class="btn-primary">
                     Buat Penugasan Inspeksi
                 </a>
             @endif
