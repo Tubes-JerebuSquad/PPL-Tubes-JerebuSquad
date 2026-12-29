@@ -6,6 +6,7 @@ use App\Enums\KelasKeyakinan;
 use App\Models\HasilInspeksi;
 use App\Models\Pengguna;
 use App\Models\TugasInspeksi;
+use App\Support\WaktuInspeksi;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -124,6 +125,14 @@ class SimpanDrafHasilInspeksiRequest extends FormRequest
                 $validator->errors()->add(
                     'hapus_lokasi',
                     'Hapus lokasi tidak boleh digabung dengan latitude/longitude.'
+                );
+            }
+
+            if (! $validator->errors()->has('diinspeksi_pada')
+                && WaktuInspeksi::melebihiSekarang($this->input('diinspeksi_pada'))) {
+                $validator->errors()->add(
+                    'diinspeksi_pada',
+                    WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI,
                 );
             }
         });

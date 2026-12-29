@@ -11,6 +11,11 @@
     $kelasGalat = 'border-danger-ink focus:border-danger-ink focus:ring-danger-ink/20';
     $kelasInput = fn (string $nama) => $kelasDasar.' '.($errors->has($nama) ? $kelasGalat : $kelasNormal);
     $formatKoordinat = fn ($nilai) => $nilai === null ? '' : number_format((float) $nilai, 6, '.', '');
+    $batasWaktuInspeksi = \App\Support\WaktuInspeksi::batasInputWib();
+    $nilaiWaktuInspeksi = old(
+        'diinspeksi_pada',
+        \App\Support\WaktuInspeksi::untukTampilan($draf?->diinspeksi_pada),
+    );
 @endphp
 
 <x-ui.card class="p-6">
@@ -66,7 +71,9 @@
                 type="datetime-local"
                 id="diinspeksi_pada"
                 name="diinspeksi_pada"
-                value="{{ old('diinspeksi_pada', $draf?->diinspeksi_pada?->format('Y-m-d\TH:i')) }}"
+                value="{{ $nilaiWaktuInspeksi }}"
+                max="{{ $batasWaktuInspeksi }}"
+                step="60"
                 required
                 class="{{ $kelasInput('diinspeksi_pada') }}"
             >
@@ -151,3 +158,58 @@
         </div>
     </form>
 </x-ui.card>
+
+@push('scripts')
+    <script>
+        (() => {
+            const input = document.getElementById('diinspeksi_pada');
+            if (!input) return;
+
+            const pesan = @json(\App\Support\WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI);
+            const form = input.form;
+
+            const waktuSekarangWib = () => {
+                const bagian = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Asia/Jakarta',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hourCycle: 'h23',
+                }).formatToParts(new Date());
+
+                const peta = {};
+                bagian.forEach(({ type, value }) => {
+                    if (type !== 'literal') peta[type] = value;
+                });
+
+                return `${peta.year}-${peta.month}-${peta.day}T${peta.hour}:${peta.minute}`;
+            };
+
+            const validasi = () => {
+                input.max = waktuSekarangWib();
+                const nilaiMenit = input.value.slice(0, 16);
+                const melebihi = nilaiMenit !== '' && nilaiMenit > input.max;
+                input.setCustomValidity(melebihi ? pesan : '');
+            };
+
+            ['focus', 'click', 'input', 'change'].forEach((nama) => {
+                input.addEventListener(nama, validasi);
+            });
+
+            if (form) {
+                form.addEventListener('submit', (event) => {
+                    validasi();
+
+                    if (!form.checkValidity()) {
+                        event.preventDefault();
+                        form.reportValidity();
+                    }
+                });
+            }
+
+            validasi();
+        })();
+    </script>
+@endpush

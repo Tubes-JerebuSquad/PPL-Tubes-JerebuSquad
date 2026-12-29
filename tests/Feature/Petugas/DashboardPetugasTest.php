@@ -25,14 +25,22 @@ class DashboardPetugasTest extends TestCase
 
         $respons->assertOk()
             ->assertSee('Menu Kerja Lapangan')
+            ->assertSee('Periksa lokasi, instruksi, dan tenggat inspeksi yang diberikan.')
+            ->assertSee('Catat temuan, tentukan klasifikasi kepastian, dan unggah foto bukti.')
+            ->assertSee('Lihat persebaran titik panas dan kawasan konservasi.')
+            ->assertDontSee('Daftar Surat Tugas')
+            ->assertDontSee('Input Hasil Inspeksi')
+            ->assertDontSee('Lihat rincian lokasi sasaran, batas waktu, dan instruksi inspeksi')
+            ->assertDontSee('Pilih tugas terlebih dahulu untuk mengunggah foto bukti lapangan, catatan vegetasi, dan kondisi fisik')
+            ->assertDontSee('Buka peta interaktif untuk melihat sebaran titik panas dan kawasan konservasi')
             ->assertDontSee('Peta Penunjuk Arah')
             ->assertDontSee('href="#"', false);
 
         $html = (string) $respons->getContent();
 
-        $this->assertKartuMengarahKe($html, 'Daftar Surat Tugas', route('inspeksi.tugas.index'));
-        $this->assertKartuMengarahKe($html, 'Input Hasil Inspeksi', route('inspeksi.tugas.isi'));
-        $this->assertKartuMengarahKe($html, 'Peta Interaktif', route('peta.index'));
+        $this->assertKartuMengarahKe($html, 'Lihat Surat Tugas', route('petugas.tugas.index'));
+        $this->assertKartuMengarahKe($html, 'Isi Hasil Inspeksi', route('inspeksi.tugas.isi'));
+        $this->assertKartuMengarahKe($html, 'Lihat Peta Interaktif', route('peta.index'));
 
         $this->assertSame(3, substr_count($html, 'cursor-pointer items-start gap-3 rounded-xl border border-line p-3 transition hover:border-rimba-500 hover:bg-rimba-50 focus:outline-none focus:ring-2 focus:ring-rimba-600/30'));
         $this->assertSame(3, substr_count($html, 'd="M9 5l7 7-7 7"'), 'Setiap menu harus memiliki ikon chevron-right.');
@@ -397,9 +405,9 @@ class DashboardPetugasTest extends TestCase
         $this->assertStringNotContainsString('self-stretch', $kelasKartuMenu);
         $this->assertStringNotContainsString('items-stretch', $kelasKartuMenu);
 
-        $this->assertKartuMengarahKe($html, 'Daftar Surat Tugas', route('inspeksi.tugas.index'));
-        $this->assertKartuMengarahKe($html, 'Input Hasil Inspeksi', route('inspeksi.tugas.isi'));
-        $this->assertKartuMengarahKe($html, 'Peta Interaktif', route('peta.index'));
+        $this->assertKartuMengarahKe($html, 'Lihat Surat Tugas', route('petugas.tugas.index'));
+        $this->assertKartuMengarahKe($html, 'Isi Hasil Inspeksi', route('inspeksi.tugas.isi'));
+        $this->assertKartuMengarahKe($html, 'Lihat Peta Interaktif', route('peta.index'));
     }
 
     public function test_tabel_kosong_menampilkan_keterangan_nol_dan_tanpa_tombol_lihat_semua(): void
@@ -487,7 +495,7 @@ class DashboardPetugasTest extends TestCase
 
         $html = (string) $respons->getContent();
         $this->assertSame(5, substr_count($html, '<tr class="hover:bg-rimba-50/40">'));
-        $this->assertKartuMengarahKe($html, 'Daftar Surat Tugas', route('inspeksi.tugas.index'));
+        $this->assertKartuMengarahKe($html, 'Lihat Surat Tugas', route('petugas.tugas.index'));
     }
 
     public function test_daftar_tugas_dashboard_tidak_memicu_query_n_plus_satu(): void

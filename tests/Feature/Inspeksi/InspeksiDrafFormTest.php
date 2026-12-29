@@ -8,7 +8,9 @@ use App\Models\Laporan;
 use App\Models\Pengguna;
 use App\Models\Peran;
 use App\Models\TugasInspeksi;
+use App\Support\WaktuInspeksi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class InspeksiDrafFormTest extends TestCase
@@ -47,8 +49,14 @@ class InspeksiDrafFormTest extends TestCase
         $respons->assertSee('Terkonfirmasi');
         $respons->assertSee('Tidak Terbukti');
         $respons->assertSee('action="'.route('inspeksi.tugas.draf', $tugas).'"', false);
-        $respons->assertSee(route('inspeksi.tugas.show', $tugas), false);
-        $respons->assertSee(route('inspeksi.tugas.isi'), false);
+        $respons->assertSee('Ringkasan Tugas');
+        $respons->assertDontSee('Lihat Surat Tugas');
+        $respons->assertDontSee('Lihat Detail Tugas');
+        $respons->assertDontSee('Lihat Draf Tersimpan');
+        $respons->assertDontSee('href="'.route('petugas.tugas.show', $tugas->tugas_inspeksi_id).'"', false);
+        $respons->assertDontSee('href="'.route('inspeksi.tugas.show', $tugas).'"', false);
+        $respons->assertSee('Kembali ke Pilihan Tugas');
+        $respons->assertSee('href="'.route('inspeksi.tugas.isi').'"', false);
     }
 
     public function test_tugas_tanpa_hasil_menampilkan_form_kosong(): void
@@ -84,11 +92,19 @@ class InspeksiDrafFormTest extends TestCase
 
         $respons->assertOk();
         $respons->assertSee('Perbarui Draf Hasil Inspeksi');
+        $respons->assertSee('Ringkasan Tugas');
+        $respons->assertDontSee('Lihat Surat Tugas');
+        $respons->assertDontSee('Lihat Detail Tugas');
+        $respons->assertDontSee('Lihat Draf Tersimpan');
+        $respons->assertDontSee('href="'.route('petugas.tugas.show', $tugas->tugas_inspeksi_id).'"', false);
+        $respons->assertDontSee('href="'.route('inspeksi.tugas.show', $tugas).'"', false);
+        $respons->assertSee('Kembali ke Pilihan Tugas');
+        $respons->assertSee('href="'.route('inspeksi.tugas.isi').'"', false);
         $respons->assertSee('Temuan tersimpan pada draf.');
         $respons->assertSee('Interpretasi tersimpan.');
         $respons->assertSee('Rekomendasi tersimpan.');
         $respons->assertSee('value="CONFIRMED" selected', false);
-        $respons->assertSee($hasil->diinspeksi_pada->format('Y-m-d\TH:i'));
+        $respons->assertSee(WaktuInspeksi::untukTampilan($hasil->diinspeksi_pada));
         $respons->assertSee(number_format((float) $koordinat['latitude'], 6, '.', ''));
         $respons->assertSee(number_format((float) $koordinat['longitude'], 6, '.', ''));
     }
@@ -133,6 +149,93 @@ class InspeksiDrafFormTest extends TestCase
             'status_hasil' => HasilInspeksi::STATUS_DRAFT,
             'temuan' => 'Temuan draf diperbarui.',
         ]);
+    }
+
+    public function test_form_membatasi_pilihan_waktu_inspeksi_sampai_waktu_sekarang_wib(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 19, 7, 30, 45, 'UTC')); // 14:30 WIB
+
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-BATAS-WAKTU'));
+
+        $this->actingAs($petugas)
+            ->get(route('inspeksi.tugas.form', $tugas))
+            ->assertOk()
+            ->assertSee('Waktu inspeksi')
+            ->assertSee('id="diinspeksi_pada"', false)
+            ->assertSee('max="2026-12-19T14:30"', false)
+            ->assertSee('step="60"', false)
+            ->assertDontSee('Pilih waktu pelaksanaan yang sudah terjadi (WIB).')
+            ->assertSee(WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI);
+    }
+
+    public function test_pembuatan_dan_pembaruan_draf_dengan_waktu_wib_tetap_berfungsi(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 19, 7, 30, 45, 'UTC')); // 14:30 WIB
+
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-WIB-DRAF'));
+        $url = route('inspeksi.tugas.draf', $tugas);
+        $tampil = route('inspeksi.tugas.form', $tugas);
+
+        $this->actingAs($petugas)
+            ->post($url, $this->dataDraf(['diinspeksi_pada' => '2026-12-19T14:30']))
+            ->assertRedirect($tampil);
+
+        $hasil = HasilInspeksi::query()->firstOrFail();
+        $this->assertSame('2026-12-19 07:30:00', $hasil->getRawOriginal('diinspeksi_pada'));
+
+        $this->actingAs($petugas)
+            ->post($url, $this->dataDraf([
+                'diinspeksi_pada' => '2026-12-19T14:29',
+                'temuan' => 'Temuan draf diperbarui dengan WIB.',
+            ]))
+            ->assertRedirect($tampil);
+
+        $this->assertDatabaseCount('hasil_inspeksi', 1);
+        $this->assertDatabaseHas('hasil_inspeksi', [
+            'hasil_id' => $hasil->hasil_id,
+            'nomor_versi' => 1,
+            'temuan' => 'Temuan draf diperbarui dengan WIB.',
+            'diinspeksi_pada' => '2026-12-19 07:29:00',
+            'status_hasil' => HasilInspeksi::STATUS_DRAFT,
+        ]);
+
+        $this->get($tampil)
+            ->assertOk()
+            ->assertSee('value="2026-12-19T14:29"', false);
+    }
+
+    public function test_waktu_inspeksi_masa_depan_pada_form_ditolak_dan_old_input_dipertahankan(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 19, 7, 30, 45, 'UTC')); // 14:30 WIB
+
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugas($petugas, $this->laporan('LAP-FORM-MASA-DEPAN'));
+        $tampil = route('inspeksi.tugas.form', $tugas);
+
+        $this->actingAs($petugas)->get($tampil)->assertOk();
+
+        $respons = $this->actingAs($petugas)->post(route('inspeksi.tugas.draf', $tugas), $this->dataDraf([
+            'temuan' => 'Temuan yang harus dipertahankan.',
+            'diinspeksi_pada' => '2026-12-20T08:00',
+        ]));
+
+        $respons->assertRedirect($tampil);
+        $respons->assertSessionHasErrors([
+            'diinspeksi_pada' => WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI,
+        ]);
+        $respons->assertSessionHasInput('temuan', 'Temuan yang harus dipertahankan.');
+        $respons->assertSessionHasInput('diinspeksi_pada', '2026-12-20T08:00');
+        $this->assertDatabaseCount('hasil_inspeksi', 0);
+
+        $this->withCookie(config('session.cookie'), $respons->getSession()->getId());
+
+        $this->get($tampil)
+            ->assertOk()
+            ->assertSee(WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI)
+            ->assertSee('Temuan yang harus dipertahankan.')
+            ->assertSee('value="2026-12-20T08:00"', false);
     }
 
     public function test_input_tidak_valid_menampilkan_error_dan_mempertahankan_old_input(): void

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Petugas;
 
 use App\Http\Controllers\Controller;
+use App\Models\TugasInspeksi;
 use App\Support\PenugasanInspeksi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,13 +16,16 @@ class TugasInspeksiController extends Controller
     {
         $this->pastikanPetugas($request);
 
-        $tugas = DB::table('tugas_inspeksi')
+        $tugas = TugasInspeksi::query()
             ->join('laporan', 'laporan.laporan_id', '=', 'tugas_inspeksi.laporan_id')
             ->leftJoin('wilayah', 'wilayah.wilayah_id', '=', 'laporan.wilayah_id')
             ->where('tugas_inspeksi.ditugaskan_kepada', $request->user()->pengguna_id)
             ->select('tugas_inspeksi.*', 'laporan.kode_laporan', 'laporan.kategori', 'wilayah.nama_wilayah')
+            ->with('hasilTerbaru')
             ->orderByDesc('tugas_inspeksi.ditugaskan_pada')
-            ->get();
+            ->orderByDesc('tugas_inspeksi.tugas_inspeksi_id')
+            ->paginate(10)
+            ->withQueryString();
 
         return view('petugas.tugas.index', compact('tugas'));
     }
@@ -47,7 +51,17 @@ class TugasInspeksiController extends Controller
         abort_if(! $data, 404);
         abort_if((int) $data->ditugaskan_kepada !== (int) $request->user()->pengguna_id, 403, 'Tugas ini bukan milik Anda.');
 
-        return view('petugas.tugas.show', ['tugas' => $data]);
+        $hasilTerbaru = DB::table('hasil_inspeksi')
+            ->where('tugas_inspeksi_id', $tugas)
+            ->orderByDesc('nomor_versi')
+            ->orderByDesc('hasil_id')
+            ->select('hasil_id', 'nomor_versi', 'status_hasil', 'diinspeksi_pada')
+            ->first();
+
+        return view('petugas.tugas.show', [
+            'tugas' => $data,
+            'hasilTerbaru' => $hasilTerbaru,
+        ]);
     }
 
     public function mulai(Request $request, int $tugas): RedirectResponse
