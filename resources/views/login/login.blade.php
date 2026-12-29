@@ -98,6 +98,7 @@
         ['nim' => '102022400293', 'nama' => 'Ridho Muhammad Zahran', 'inisial' => 'RM'],
         ['nim' => '102022400123', 'nama' => 'Rayyan Fatih', 'inisial' => 'RF'],
         ['nim' => '102022400107', 'nama' => 'Nayzhara Faliz Putria', 'inisial' => 'NF'],
+        ['nim' => '102022430067', 'nama' => 'Lintang Metyaputri', 'inisial' => 'LM'],
     ];
   @endphp
 
