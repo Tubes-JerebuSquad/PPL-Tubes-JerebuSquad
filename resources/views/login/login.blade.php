@@ -18,7 +18,7 @@
   <script src="{{ asset('js/login.js') }}"></script>
 
   <!-- Custom Login CSS -->
-  <link rel="stylesheet" href="{{ asset('css/login.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/login.css') }}?v={{ filemtime(public_path('css/login.css')) }}">
 </head>
 <body class="min-h-screen flex flex-col justify-between selection:bg-rimba-mint selection:text-rimba-dark relative login-bg-mesh">
 
