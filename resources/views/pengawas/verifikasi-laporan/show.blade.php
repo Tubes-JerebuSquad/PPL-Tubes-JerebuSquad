@@ -83,12 +83,7 @@
             <div class="mt-3 grid gap-4 sm:grid-cols-2">
                 @foreach ($mediaList as $item)
                     @php
-                        $key = (string) ($item->kunci_penyimpanan ?? '');
-                        $url = $key !== ''
-                            ? (str_starts_with($key, ['http://', 'https://'])
-                                ? $key
-                                : \Illuminate\Support\Facades\Storage::url($key))
-                            : null;
+                        $url = route('pengawas.verifikasi-laporan.media', [$laporan, $item]);
                         $isVideo = method_exists($item, 'isVideo')
                             ? $item->isVideo()
                             : str_starts_with((string) $item->tipe_mime, 'video/');

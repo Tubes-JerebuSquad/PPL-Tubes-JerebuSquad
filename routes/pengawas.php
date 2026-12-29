@@ -20,6 +20,8 @@ Route::middleware(['auth', 'pengawas'])->prefix('pengawas')->name('pengawas.')->
         ->name('verifikasi-laporan.index');
     Route::get('verifikasi-laporan/{laporan}', [VerifikasiLaporanController::class, 'show'])
         ->name('verifikasi-laporan.show');
+    Route::get('verifikasi-laporan/{laporan}/media/{berkasMedia}', [VerifikasiLaporanController::class, 'media'])
+        ->name('verifikasi-laporan.media');
     Route::post('verifikasi-laporan/{laporan}/verifikasi', [VerifikasiLaporanController::class, 'verifikasi'])
         ->name('verifikasi-laporan.verifikasi');
     Route::post('verifikasi-laporan/{laporan}/kembalikan', [VerifikasiLaporanController::class, 'kembalikan'])
