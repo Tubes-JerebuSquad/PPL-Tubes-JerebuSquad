@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Pengawas\VerifikasiLaporanController;
 use App\Http\Controllers\Pengawas\AnalisisWilayahController;
 use App\Http\Controllers\Pengawas\KegiatanController;
 use Illuminate\Support\Facades\Route;
@@ -14,4 +15,15 @@ Route::middleware(['auth', 'pengawas'])->prefix('pengawas')->name('pengawas.')->
 
     Route::patch('kegiatan/{kegiatan}/batalkan', [KegiatanController::class, 'batalkan'])
         ->name('kegiatan.batalkan');
+
+    Route::get('verifikasi-laporan', [VerifikasiLaporanController::class, 'index'])
+        ->name('verifikasi-laporan.index');
+    Route::get('verifikasi-laporan/{laporan}', [VerifikasiLaporanController::class, 'show'])
+        ->name('verifikasi-laporan.show');
+    Route::post('verifikasi-laporan/{laporan}/verifikasi', [VerifikasiLaporanController::class, 'verifikasi'])
+        ->name('verifikasi-laporan.verifikasi');
+    Route::post('verifikasi-laporan/{laporan}/kembalikan', [VerifikasiLaporanController::class, 'kembalikan'])
+        ->name('verifikasi-laporan.kembalikan');
+    Route::post('verifikasi-laporan/{laporan}/tolak', [VerifikasiLaporanController::class, 'tolak'])
+        ->name('verifikasi-laporan.tolak');
 });
