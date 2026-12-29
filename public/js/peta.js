@@ -523,6 +523,8 @@
       if (target && Array.isArray(target.coords)) {
         map.flyTo(target.coords, 13, { duration: 0.6 });
       }
+    } else {
+      fitAllVisibleBounds(false);
     }
   }
 
@@ -532,9 +534,9 @@
     const { wilayah, statusLaporan, hotspotFreshness } = appState.filters;
     const matchWilayah = (w) => wilayah === 'all' || w === wilayah;
 
-    // 1. Batas Kawasan: gunakan data PostGIS bila tersedia; Nonaktif/Arsip hanya terlihat oleh Admin
-    const rawBatasFeatures = cfg.hasDbBatasKawasan && Array.isArray(cfg.batasKawasanFeatures) && cfg.batasKawasanFeatures.length > 0
-      ? cfg.batasKawasanFeatures
+    // 1. Batas Kawasan: langsung dari basis data PostGIS (tanpa data demo)
+    const rawBatasFeatures = cfg.hasDbBatasKawasan
+      ? (Array.isArray(cfg.batasKawasanFeatures) ? cfg.batasKawasanFeatures : [])
       : BATAS_KAWASAN_GEOJSON.features;
     const batasFeatures = rawBatasFeatures.filter((feat) => {
       const p = feat.properties;
@@ -543,8 +545,11 @@
       return true;
     });
 
-    // 2. Laporan Indikasi
-    const laporanItems = POINT_FEATURES.laporan.filter((item) => {
+    // 2. Laporan Indikasi: langsung dari basis data (privasi pelapor NF-03 sudah dijaga di server)
+    const rawLaporan = cfg.hasDbLaporan
+      ? (Array.isArray(cfg.laporanFeatures) ? cfg.laporanFeatures : [])
+      : POINT_FEATURES.laporan;
+    const laporanItems = rawLaporan.filter((item) => {
       if (!matchWilayah(item.wilayah)) return false;
       if (statusLaporan !== 'all' && item.status !== statusLaporan) return false;
       if (role === 'masyarakat') {
@@ -556,7 +561,7 @@
       return true;
     });
 
-    // 3. Titik Panas (tersinkron dengan basis data PostGIS bila tersedia)
+    // 3. Titik Panas (tersinkron dengan basis data PostGIS)
     const rawHotspots = cfg.hasDbHotspots
       ? (Array.isArray(cfg.hotspots) ? cfg.hotspots : [])
       : POINT_FEATURES.hotspot;
@@ -574,8 +579,11 @@
       return true;
     });
 
-    // 4. Konservasi
-    const konservasiItems = POINT_FEATURES.konservasi.filter((item) => {
+    // 4. Konservasi: langsung dari basis data kegiatan_konservasi (+ hasil_kegiatan)
+    const rawKonservasi = cfg.hasDbKonservasi
+      ? (Array.isArray(cfg.konservasiFeatures) ? cfg.konservasiFeatures : [])
+      : POINT_FEATURES.konservasi;
+    const konservasiItems = rawKonservasi.filter((item) => {
       if (!matchWilayah(item.wilayah)) return false;
       if (role === 'masyarakat') return item.is_public_open;
       if (role === 'petugas') return item.assigned_to_petugas || item.is_public_open;
@@ -583,6 +591,36 @@
     });
 
     return { batasFeatures, laporanItems, hotspotItems, konservasiItems };
+  }
+
+  function fitAllVisibleBounds(withToast = false) {
+    if (!map) return;
+    const boundsGroup = L.featureGroup();
+    if (appState.layers.batas && batasGeoJsonLayer && batasGeoJsonLayer.getLayers().length > 0) {
+      boundsGroup.addLayer(batasGeoJsonLayer);
+    }
+    if (appState.layers.laporan && laporanClusterGroup && laporanClusterGroup.getLayers().length > 0) {
+      boundsGroup.addLayer(laporanClusterGroup);
+    }
+    if (appState.layers.hotspot && hotspotClusterGroup && hotspotClusterGroup.getLayers().length > 0) {
+      boundsGroup.addLayer(hotspotClusterGroup);
+    }
+    if (appState.layers.konservasi && konservasiLayerGroup && konservasiLayerGroup.getLayers().length > 0) {
+      boundsGroup.addLayer(konservasiLayerGroup);
+    }
+
+    if (boundsGroup.getLayers().length > 0) {
+      const bounds = boundsGroup.getBounds();
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
+        return;
+      }
+    }
+
+    map.setView([-2.5, 113.5], 5);
+    if (withToast) {
+      showToast('Belum ada data spasial pada filter saat ini.');
+    }
   }
 
   function createCircularPinIcon(bgColor, isSelected, isStale = false) {
@@ -669,7 +707,10 @@
     if (appState.layers.konservasi) {
       konservasiItems.forEach((item) => {
         const isSelected = item.id === appState.selectedFeatureId;
-        const pinColor = item.status === 'Berjalan' ? '#3B6EB5' : '#3E7B42';
+        const statusKode = String(item.status_kode || '').toUpperCase();
+        const pinColor = statusKode === 'BERLANGSUNG' || item.status === 'Berjalan'
+          ? '#3B6EB5'
+          : (statusKode === 'SELESAI' ? '#225a38' : '#3E7B42');
         const marker = L.marker(item.coords, {
           pane: 'konservasiPane',
           icon: createCircularPinIcon(pinColor, isSelected, false)
@@ -692,9 +733,11 @@
     if (appState.layers.hotspot) {
       hotspotItems.forEach((item) => {
         const isSelected = item.id === appState.selectedFeatureId;
+        const statusKebaruan = String(item.status_kebaruan || '').toUpperCase();
+        const pinColor = statusKebaruan === 'UNKNOWN' ? '#9CA3AF' : '#E07A22';
         const marker = L.marker(item.coords, {
           pane: 'titikPanasPane',
-          icon: createCircularPinIcon('#E07A22', isSelected, item.is_stale)
+          icon: createCircularPinIcon(pinColor, isSelected, item.is_stale)
         });
         marker.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
@@ -733,7 +776,7 @@
     }
 
     renderSelectedFeatureCard(selectedObj);
-    renderDynamicLegend();
+    renderDynamicLegend({ batasFeatures, laporanItems, hotspotItems, konservasiItems });
     updateActiveLayerCounter();
   }
 
@@ -788,7 +831,7 @@
         </div>
 
         <div>
-          <div class="text-[11px] text-gray-400 font-medium">${feature.layer === 'hotspot' ? 'Koordinat' : 'Luas estimasi'}</div>
+          <div class="text-[11px] text-gray-400 font-medium">${(feature.layer === 'hotspot' || feature.layer === 'laporan') ? 'Koordinat' : 'Luas / Target'}</div>
           <div class="text-[13px] font-bold text-gray-900 mt-0.5">${escapeHtml(feature.luas)}</div>
         </div>
 
@@ -894,13 +937,22 @@
       `;
     }
 
-    // Contextual Action Button (CTA)
+    // Contextual Action Button (CTA) — arahkan langsung ke modul fitur asli bila URL tersedia
     const cta = getContextualCTA(role, feature);
-    if (cta) {
+    if (cta && feature.action_url) {
       html += `
         <div class="pt-2">
-          <button type="button" onclick="RW_GIS.openContextualActionModal('${feature.id}')" class="w-full py-2 px-3 rounded-xl bg-forest-800 hover:bg-forest-900 text-white text-xs font-semibold shadow-2xs transition flex items-center justify-center gap-1.5">
-            <span>${cta.label}</span>
+          <a href="${escapeHtml(feature.action_url)}" class="w-full py-2 px-3 rounded-xl bg-forest-800 hover:bg-forest-900 text-white text-xs font-semibold shadow-2xs transition flex items-center justify-center gap-1.5">
+            <span>${escapeHtml(cta.label)}</span>
+            <span>&rarr;</span>
+          </a>
+        </div>
+      `;
+    } else if (cta) {
+      html += `
+        <div class="pt-2">
+          <button type="button" onclick="RW_GIS.openContextualActionModal('${escapeHtml(feature.id)}')" class="w-full py-2 px-3 rounded-xl bg-forest-800 hover:bg-forest-900 text-white text-xs font-semibold shadow-2xs transition flex items-center justify-center gap-1.5">
+            <span>${escapeHtml(cta.label)}</span>
             <span>&rarr;</span>
           </button>
         </div>
@@ -932,73 +984,123 @@
     return null;
   }
 
-  // 7. DYNAMIC LEGEND
-  function renderDynamicLegend() {
+  // 7. DYNAMIC LEGEND — sinkron 100% dengan data nyata & gaya layer di peta
+  function renderDynamicLegend(datasets) {
     const el = document.getElementById('dynamicLegendList');
     if (!el) return;
+
+    const { batasFeatures, laporanItems, hotspotItems, konservasiItems } = datasets || getAuthorizedDatasets();
     const items = [];
+    const legendRow = (swatchHtml, label, count) => `
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          ${swatchHtml}
+          <span class="truncate">${label}</span>
+        </div>
+        <span class="text-[10px] font-semibold text-gray-500 tabular-nums shrink-0">${count}</span>
+      </div>
+    `;
 
     if (appState.layers.batas) {
-      items.push(`
-        <div class="flex items-center gap-2.5">
-          <span class="w-3.5 h-3.5 rounded-[4px] bg-[#B6D7A8] border border-[#4F7942] shrink-0"></span>
-          <span>Batas Kawasan Aktif</span>
-        </div>
-      `);
-      if (appState.role === 'admin') {
-        items.push(`
-          <div class="flex items-center gap-2.5">
-            <span class="w-3.5 h-3.5 rounded-[4px] bg-[#E2DFD5] border border-dashed border-[#8C6D1F] shrink-0"></span>
-            <span>Batas Kawasan Nonaktif (Arsip)</span>
-          </div>
-        `);
+      const batasAktifCount = batasFeatures.filter((f) => f.properties.status === 'Aktif').length;
+      const batasNonaktifCount = batasFeatures.filter((f) => f.properties.status === 'Nonaktif').length;
+
+      if (batasAktifCount > 0) {
+        items.push(legendRow(
+          `<span class="w-3.5 h-3.5 rounded-[4px] bg-[#3f8f63]/25 border-[1.5px] border-dashed border-[#225a38] shrink-0"></span>`,
+          'Batas Kawasan Aktif',
+          batasAktifCount
+        ));
+      }
+      if (appState.role === 'admin' && batasNonaktifCount > 0) {
+        items.push(legendRow(
+          `<span class="w-3.5 h-3.5 rounded-[4px] bg-[#E2DFD5] border-[1.5px] border-dashed border-[#8C6D1F] shrink-0"></span>`,
+          'Batas Kawasan Nonaktif (Arsip)',
+          batasNonaktifCount
+        ));
       }
     }
 
-    if (appState.layers.laporan) {
-      items.push(`
-        <div class="flex items-center gap-2.5">
-          <span class="w-3.5 h-3.5 rounded-full bg-[#C83E3B] border-2 border-white shadow-xs shrink-0"></span>
-          <span>Laporan Indikasi Kerusakan</span>
-        </div>
-      `);
+    if (appState.layers.laporan && laporanItems.length > 0) {
+      items.push(legendRow(
+        `<span class="w-3.5 h-3.5 rounded-full bg-[#C83E3B] border-2 border-white shadow-xs shrink-0"></span>`,
+        'Laporan Indikasi Kerusakan',
+        laporanItems.length
+      ));
     }
 
-    if (appState.layers.hotspot) {
-      items.push(`
-        <div class="flex items-center gap-2.5">
-          <span class="w-3.5 h-3.5 rounded-full bg-[#E07A22] border-2 border-white shadow-xs shrink-0"></span>
-          <span>Titik Panas — Segar (FRESH)</span>
-        </div>
-      `);
-      items.push(`
-        <div class="flex items-center gap-2.5">
-          <span class="relative w-3.5 h-3.5 rounded-full bg-[#E07A22] border-2 border-white ring-1 ring-amber-500 shadow-xs shrink-0">
+    if (appState.layers.hotspot && hotspotItems.length > 0) {
+      const hsFresh = hotspotItems.filter((h) => String(h.status_kebaruan || '').toUpperCase() === 'FRESH').length;
+      const hsStale = hotspotItems.filter((h) => Boolean(h.is_stale) || String(h.status_kebaruan || '').toUpperCase() === 'STALE').length;
+      const hsUnknown = hotspotItems.filter((h) => {
+        const s = String(h.status_kebaruan || '').toUpperCase();
+        return s === 'UNKNOWN' || (s === '' && !h.is_stale);
+      }).length;
+
+      if (hsFresh > 0) {
+        items.push(legendRow(
+          `<span class="w-3.5 h-3.5 rounded-full bg-[#E07A22] border-2 border-white shadow-xs shrink-0"></span>`,
+          'Titik Panas — Segar (FRESH)',
+          hsFresh
+        ));
+      }
+      if (hsStale > 0) {
+        items.push(legendRow(
+          `<span class="relative w-3.5 h-3.5 rounded-full bg-[#E07A22] border-2 border-white ring-1 ring-amber-500 shadow-xs shrink-0">
             <span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-200 border border-amber-800"></span>
-          </span>
-          <span>Titik Panas — Data Usang (STALE)</span>
-        </div>
-      `);
+          </span>`,
+          'Titik Panas — Data Usang (STALE)',
+          hsStale
+        ));
+      }
+      if (hsUnknown > 0) {
+        items.push(legendRow(
+          `<span class="w-3.5 h-3.5 rounded-full bg-[#9CA3AF] border-2 border-white shadow-xs shrink-0"></span>`,
+          'Titik Panas — Belum Dikonfirmasi',
+          hsUnknown
+        ));
+      }
     }
 
-    if (appState.layers.konservasi) {
-      items.push(`
-        <div class="flex items-center gap-2.5">
-          <span class="w-3.5 h-3.5 rounded-full bg-[#3E7B42] border-2 border-white shadow-xs shrink-0"></span>
-          <span>Konservasi (Terbuka / Reboisasi)</span>
-        </div>
-      `);
-      items.push(`
-        <div class="flex items-center gap-2.5">
-          <span class="w-3.5 h-3.5 rounded-full bg-[#3B6EB5] border-2 border-white shadow-xs shrink-0"></span>
-          <span>Konservasi &amp; Pemulihan Berjalan</span>
-        </div>
-      `);
+    if (appState.layers.konservasi && konservasiItems.length > 0) {
+      const ksTerbuka = konservasiItems.filter((k) => {
+        const s = String(k.status_kode || '').toUpperCase();
+        return s !== 'BERLANGSUNG' && s !== 'SELESAI' && k.status !== 'Berjalan';
+      }).length;
+      const ksBerjalan = konservasiItems.filter((k) => String(k.status_kode || '').toUpperCase() === 'BERLANGSUNG' || k.status === 'Berjalan').length;
+      const ksSelesai = konservasiItems.filter((k) => String(k.status_kode || '').toUpperCase() === 'SELESAI').length;
+
+      if (ksTerbuka > 0) {
+        items.push(legendRow(
+          `<span class="w-3.5 h-3.5 rounded-full bg-[#3E7B42] border-2 border-white shadow-xs shrink-0"></span>`,
+          'Konservasi (Terbuka / Direncanakan)',
+          ksTerbuka
+        ));
+      }
+      if (ksBerjalan > 0) {
+        items.push(legendRow(
+          `<span class="w-3.5 h-3.5 rounded-full bg-[#3B6EB5] border-2 border-white shadow-xs shrink-0"></span>`,
+          'Konservasi &amp; Pemulihan Berjalan',
+          ksBerjalan
+        ));
+      }
+      if (ksSelesai > 0) {
+        items.push(legendRow(
+          `<span class="w-3.5 h-3.5 rounded-full bg-[#225a38] border-2 border-white shadow-xs shrink-0"></span>`,
+          'Konservasi Selesai',
+          ksSelesai
+        ));
+      }
     }
 
-    el.innerHTML = items.length > 0
-      ? items.join('')
-      : `<div class="text-[11px] text-gray-400 italic">Semua layer dinonaktifkan. Centang layer di atas untuk menampilkan simbol legenda.</div>`;
+    const anyLayerOn = Object.values(appState.layers).some(Boolean);
+    if (!anyLayerOn) {
+      el.innerHTML = `<div class="text-[11px] text-gray-400 italic">Semua layer dinonaktifkan. Centang layer di atas untuk menampilkan simbol legenda.</div>`;
+    } else if (items.length === 0) {
+      el.innerHTML = `<div class="text-[11px] text-gray-400 italic">Belum ada data tersimpan pada layer dan filter saat ini.</div>`;
+    } else {
+      el.innerHTML = items.join('');
+    }
   }
 
   function updateActiveLayerCounter() {
@@ -1076,36 +1178,22 @@
   function setQuickRegionFilter(wilayah) {
     appState.filters.wilayah = wilayah;
 
-    const pills = {
-      'all': 'reg-all',
-      'Kab. Cianjur': 'reg-cianjur',
-      'Kab. Bogor': 'reg-bogor',
-      'Kab. Sukabumi': 'reg-sukabumi'
-    };
-    Object.entries(pills).forEach(([key, elId]) => {
-      const el = document.getElementById(elId);
-      if (!el) return;
+    document.querySelectorAll('#quickRegionPills [data-wilayah]').forEach((el) => {
+      const key = el.getAttribute('data-wilayah');
       if (key === wilayah) {
-        el.className = 'px-2.5 py-1 rounded-full bg-forest-900 text-white font-semibold transition';
+        el.className = 'px-3 py-1 rounded-full bg-rimba-900 text-white font-semibold transition';
       } else {
-        el.className = 'px-2.5 py-1 rounded-full bg-white/85 hover:bg-white text-forest-900 border border-[#D7E6CF] font-semibold transition';
+        el.className = 'px-3 py-1 rounded-full bg-white text-ink-700 border border-rimba-200 hover:bg-white font-semibold transition';
       }
     });
 
-    if (wilayah === 'Kab. Bogor') {
-      map.flyTo([-6.708, 107.008], 12, { duration: 0.6 });
-    } else if (wilayah === 'Kab. Sukabumi') {
-      map.flyTo([-6.850, 106.968], 12, { duration: 0.6 });
-    } else {
-      map.flyTo(CIANJUR_CENTER, CIANJUR_ZOOM, { duration: 0.6 });
-    }
-
     renderMapLayers();
+    fitAllVisibleBounds(false);
   }
 
   function resetMapExtent() {
     setQuickRegionFilter('all');
-    showToast('Tampilan peta direset ke wilayah Kab. Cianjur.');
+    showToast('Tampilan peta disesuaikan ke seluruh data aktif.');
   }
 
   function geolocateUser() {
@@ -1222,15 +1310,17 @@
 
     let tabBody = '';
     if (tab === 'filter') {
+      const opsiWilayah = Array.isArray(cfg.daftarWilayah) ? cfg.daftarWilayah : [];
+      const wilayahOptionsHtml = opsiWilayah.map((nama) =>
+        `<option value="${escapeHtml(nama)}" ${appState.filters.wilayah === nama ? 'selected' : ''}>${escapeHtml(nama)}</option>`
+      ).join('');
       tabBody = `
         <div class="space-y-3.5">
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">Wilayah Administratif</label>
             <select id="modalFilterWilayah" onchange="RW_GIS.applyModalFilters()" class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-800">
-              <option value="all" ${appState.filters.wilayah === 'all' ? 'selected' : ''}>Semua Wilayah (Cianjur, Bogor, Sukabumi)</option>
-              <option value="Kab. Cianjur" ${appState.filters.wilayah === 'Kab. Cianjur' ? 'selected' : ''}>Kab. Cianjur</option>
-              <option value="Kab. Bogor" ${appState.filters.wilayah === 'Kab. Bogor' ? 'selected' : ''}>Kab. Bogor</option>
-              <option value="Kab. Sukabumi" ${appState.filters.wilayah === 'Kab. Sukabumi' ? 'selected' : ''}>Kab. Sukabumi</option>
+              <option value="all" ${appState.filters.wilayah === 'all' ? 'selected' : ''}>Semua Wilayah</option>
+              ${wilayahOptionsHtml}
             </select>
           </div>
 

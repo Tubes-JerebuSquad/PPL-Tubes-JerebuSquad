@@ -69,11 +69,11 @@
             <span>Sistem Informasi Geospasial Aktif · Data resmi KLHK, Sipongi, dan verifikasi lapangan terintegrasi.</span>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button type="button" onclick="RW_GIS.setQuickRegionFilter('all')" id="reg-all" class="px-3 py-1 rounded-full bg-rimba-900 text-white font-semibold transition">Semua Wilayah</button>
-            <button type="button" onclick="RW_GIS.setQuickRegionFilter('Kab. Cianjur')" id="reg-cianjur" class="px-3 py-1 rounded-full bg-white text-ink-700 border border-rimba-200 hover:bg-white font-semibold transition">Kab. Cianjur</button>
-            <button type="button" onclick="RW_GIS.setQuickRegionFilter('Kab. Bogor')" id="reg-bogor" class="px-3 py-1 rounded-full bg-white text-ink-700 border border-rimba-200 hover:bg-white font-semibold transition">Kab. Bogor</button>
-            <button type="button" onclick="RW_GIS.setQuickRegionFilter('Kab. Sukabumi')" id="reg-sukabumi" class="px-3 py-1 rounded-full bg-white text-ink-700 border border-rimba-200 hover:bg-white font-semibold transition">Kab. Sukabumi</button>
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px]" id="quickRegionPills">
+            <button type="button" onclick="RW_GIS.setQuickRegionFilter('all')" data-wilayah="all" class="px-3 py-1 rounded-full bg-rimba-900 text-white font-semibold transition">Semua Wilayah</button>
+            @foreach (($daftarWilayah ?? []) as $wilayahNama)
+                <button type="button" onclick="RW_GIS.setQuickRegionFilter(@js($wilayahNama))" data-wilayah="{{ $wilayahNama }}" class="px-3 py-1 rounded-full bg-white text-ink-700 border border-rimba-200 hover:bg-white font-semibold transition">{{ $wilayahNama }}</button>
+            @endforeach
         </div>
     </div>
 
@@ -152,7 +152,7 @@
                             <input type="checkbox" id="layer-batas" checked onchange="RW_GIS.toggleMapLayer('batas', this.checked)" class="rw-checkbox" />
                             <span class="font-medium text-ink-800 group-hover:text-rimba-900">Batas kawasan</span>
                         </span>
-                        <span id="count-batas" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rimba-50 text-ink-700 border border-line">4</span>
+                        <span id="count-batas" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rimba-50 text-ink-700 border border-line">{{ count($batasKawasanFeatures ?? []) }}</span>
                     </label>
 
                     <label class="flex items-center justify-between cursor-pointer group select-none">
@@ -160,7 +160,7 @@
                             <input type="checkbox" id="layer-laporan" checked onchange="RW_GIS.toggleMapLayer('laporan', this.checked)" class="rw-checkbox" />
                             <span class="font-medium text-ink-800 group-hover:text-rimba-900">Laporan indikasi</span>
                         </span>
-                        <span id="count-laporan" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rimba-50 text-ink-700 border border-line">5</span>
+                        <span id="count-laporan" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rimba-50 text-ink-700 border border-line">{{ count($laporanFeatures ?? []) }}</span>
                     </label>
 
                     <div class="space-y-1.5">
@@ -226,7 +226,7 @@
                             <input type="checkbox" id="layer-konservasi" checked onchange="RW_GIS.toggleMapLayer('konservasi', this.checked)" class="rw-checkbox" />
                             <span class="font-medium text-ink-800 group-hover:text-rimba-900">Konservasi</span>
                         </span>
-                        <span id="count-konservasi" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rimba-50 text-ink-700 border border-line">4</span>
+                        <span id="count-konservasi" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rimba-50 text-ink-700 border border-line">{{ count($konservasiFeatures ?? []) }}</span>
                     </label>
                 </div>
 
@@ -323,10 +323,15 @@
             roleLabel: @json($roleLabel),
             userName: @json($namaLengkap),
             csrfToken: @json(csrf_token()),
-            hasDbBatasKawasan: @json($hasDbBatasKawasan ?? false),
+            hasDbBatasKawasan: @json($hasDbBatasKawasan ?? true),
             batasKawasanFeatures: @json($batasKawasanFeatures ?? []),
-            hasDbHotspots: @json($hasDbHotspots ?? false),
+            hasDbLaporan: @json($hasDbLaporan ?? true),
+            laporanFeatures: @json($laporanFeatures ?? []),
+            hasDbHotspots: @json($hasDbHotspots ?? true),
             hotspots: @json($hotspots ?? []),
+            hasDbKonservasi: @json($hasDbKonservasi ?? true),
+            konservasiFeatures: @json($konservasiFeatures ?? []),
+            daftarWilayah: @json($daftarWilayah ?? []),
             selectedHotspotId: @json($selectedHotspotId ?? null),
         };
     </script>
