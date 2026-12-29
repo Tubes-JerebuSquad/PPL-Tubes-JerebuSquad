@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Pengawas;
 use App\Enums\StatusLaporan;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengawas\KeputusanVerifikasiRequest;
+use App\Models\BerkasMedia;
 use App\Models\Laporan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class VerifikasiLaporanController extends Controller
 {
@@ -46,6 +49,20 @@ class VerifikasiLaporanController extends Controller
 
         return view('pengawas.verifikasi-laporan.show', [
             'laporan' => $laporan,
+        ]);
+    }
+
+    public function media(Laporan $laporan, BerkasMedia $berkasMedia): BinaryFileResponse
+    {
+        // Berkas harus benar-benar milik laporan ini.
+        abort_unless($laporan->memuatMedia($berkasMedia), 404);
+
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($berkasMedia->kunci_penyimpanan), 404);
+
+        return response()->file($disk->path($berkasMedia->kunci_penyimpanan), [
+            'Content-Type' => $berkasMedia->tipe_mime,
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
