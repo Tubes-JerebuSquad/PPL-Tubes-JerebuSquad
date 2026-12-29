@@ -532,8 +532,11 @@
     const { wilayah, statusLaporan, hotspotFreshness } = appState.filters;
     const matchWilayah = (w) => wilayah === 'all' || w === wilayah;
 
-    // 1. Batas Kawasan: Nonaktif/Arsip visible ONLY to Admin
-    const batasFeatures = BATAS_KAWASAN_GEOJSON.features.filter((feat) => {
+    // 1. Batas Kawasan: gunakan data PostGIS bila tersedia; Nonaktif/Arsip hanya terlihat oleh Admin
+    const rawBatasFeatures = cfg.hasDbBatasKawasan && Array.isArray(cfg.batasKawasanFeatures) && cfg.batasKawasanFeatures.length > 0
+      ? cfg.batasKawasanFeatures
+      : BATAS_KAWASAN_GEOJSON.features;
+    const batasFeatures = rawBatasFeatures.filter((feat) => {
       const p = feat.properties;
       if (!matchWilayah(p.wilayah)) return false;
       if (role !== 'admin' && p.status !== 'Aktif') return false;
@@ -632,7 +635,7 @@
       appState.selectedFeatureId = selectedObj.id;
     }
 
-    // Layer 1: Batas Kawasan
+    // Layer 1: Batas Kawasan (selaras dengan tampilan editor digitasi batas kawasan)
     if (appState.layers.batas && batasFeatures.length > 0) {
       batasGeoJsonLayer = L.geoJSON({ type: 'FeatureCollection', features: batasFeatures }, {
         pane: 'batasKawasanPane',
@@ -641,11 +644,11 @@
           const isSelected = props.id === appState.selectedFeatureId;
           const isInactive = props.status === 'Nonaktif';
           return {
-            color: isInactive ? '#8C6D1F' : '#4F7942',
-            weight: isSelected ? 2.8 : 2,
-            dashArray: isInactive ? '6, 5' : null,
-            fillColor: isInactive ? '#E2DFD5' : '#B6D7A8',
-            fillOpacity: isSelected ? 0.78 : 0.65
+            color: isInactive ? '#8C6D1F' : '#225a38',
+            weight: isSelected ? 3.2 : 2.5,
+            dashArray: '6, 6',
+            fillColor: isInactive ? '#E2DFD5' : '#3f8f63',
+            fillOpacity: isSelected ? 0.36 : 0.24
           };
         },
         onEachFeature: (feature, layer) => {
