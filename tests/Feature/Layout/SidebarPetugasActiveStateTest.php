@@ -11,7 +11,28 @@ class SidebarPetugasActiveStateTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_halaman_daftar_hanya_menandai_menu_surat_tugas_inspeksi(): void
+    public function test_halaman_daftar_utama_hanya_menandai_menu_surat_tugas_inspeksi(): void
+    {
+        $petugas = Pengguna::factory()->petugasLapangan()->create();
+
+        $respons = $this->actingAs($petugas)->get(route('petugas.tugas.index'));
+
+        $respons->assertOk();
+        $this->assertSame(['Surat Tugas Inspeksi'], $this->menuAktif($respons->getContent()));
+    }
+
+    public function test_halaman_detail_penugasan_hanya_menandai_menu_surat_tugas_inspeksi(): void
+    {
+        $petugas = Pengguna::factory()->petugasLapangan()->create();
+        $tugas = TugasInspeksi::factory()->untukPetugas($petugas)->create();
+
+        $respons = $this->actingAs($petugas)->get(route('petugas.tugas.show', $tugas->tugas_inspeksi_id));
+
+        $respons->assertOk();
+        $this->assertSame(['Surat Tugas Inspeksi'], $this->menuAktif($respons->getContent()));
+    }
+
+    public function test_halaman_daftar_lama_tetap_menandai_menu_surat_tugas_inspeksi(): void
     {
         $petugas = Pengguna::factory()->petugasLapangan()->create();
 

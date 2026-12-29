@@ -89,13 +89,13 @@
                 Menu Kerja Lapangan
             </h2>
             <div class="space-y-3">
-                <a href="{{ route('inspeksi.tugas.index') }}" class="group flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3 transition hover:border-rimba-500 hover:bg-rimba-50 focus:outline-none focus:ring-2 focus:ring-rimba-600/30">
+                <a href="{{ route('petugas.tugas.index') }}" class="group flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3 transition hover:border-rimba-500 hover:bg-rimba-50 focus:outline-none focus:ring-2 focus:ring-rimba-600/30">
                     <svg class="mt-0.5 h-5 w-5 shrink-0 text-rimba-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
                     </svg>
                     <span class="min-w-0 flex-1">
-                        <span class="block text-sm font-semibold text-ink-900">Daftar Surat Tugas</span>
-                        <span class="mt-0.5 block text-xs text-ink-500">Lihat rincian lokasi sasaran, batas waktu, dan instruksi inspeksi</span>
+                        <span class="block text-sm font-semibold text-ink-900">Lihat Surat Tugas</span>
+                        <span class="mt-0.5 block text-xs text-ink-500">Periksa lokasi, instruksi, dan tenggat inspeksi yang diberikan.</span>
                     </span>
                     <svg class="mt-0.5 h-4 w-4 shrink-0 text-ink-400 transition group-hover:text-rimba-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
@@ -106,8 +106,8 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/>
                     </svg>
                     <span class="min-w-0 flex-1">
-                        <span class="block text-sm font-semibold text-ink-900">Input Hasil Inspeksi</span>
-                        <span class="mt-0.5 block text-xs text-ink-500">Pilih tugas terlebih dahulu untuk mengunggah foto bukti lapangan, catatan vegetasi, dan kondisi fisik</span>
+                        <span class="block text-sm font-semibold text-ink-900">Isi Hasil Inspeksi</span>
+                        <span class="mt-0.5 block text-xs text-ink-500">Catat temuan, tentukan klasifikasi kepastian, dan unggah foto bukti.</span>
                     </span>
                     <svg class="mt-0.5 h-4 w-4 shrink-0 text-ink-400 transition group-hover:text-rimba-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
@@ -118,8 +118,8 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 16l4.553-2.276A1 1 0 0021 19.618V8.618a1 1 0 00-1.447-.894L15 10m0 13V10m0 0L9 7"/>
                     </svg>
                     <span class="min-w-0 flex-1">
-                        <span class="block text-sm font-semibold text-ink-900">Peta Interaktif</span>
-                        <span class="mt-0.5 block text-xs text-ink-500">Buka peta interaktif untuk melihat sebaran titik panas dan kawasan konservasi</span>
+                        <span class="block text-sm font-semibold text-ink-900">Lihat Peta Interaktif</span>
+                        <span class="mt-0.5 block text-xs text-ink-500">Lihat persebaran titik panas dan kawasan konservasi.</span>
                     </span>
                     <svg class="mt-0.5 h-4 w-4 shrink-0 text-ink-400 transition group-hover:text-rimba-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>

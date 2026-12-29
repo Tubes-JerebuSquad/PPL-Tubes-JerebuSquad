@@ -9,8 +9,10 @@ use App\Models\Laporan;
 use App\Models\Pengguna;
 use App\Models\Peran;
 use App\Models\TugasInspeksi;
+use App\Support\WaktuInspeksi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -132,6 +134,60 @@ class InspeksiTulisHttpTest extends TestCase
             ]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['latitude']);
+    }
+
+    public function test_waktu_inspeksi_masa_depan_ditolak_backend_untuk_pembuatan_dan_pembaruan_draf(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 19, 7, 30, 45, 'UTC')); // 14:30 WIB
+
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugasUntuk($petugas);
+
+        // Request dimanipulasi langsung ke endpoint: tanggal besok ditolak.
+        $this->actingAs($petugas)
+            ->postJson($this->urlDraf($tugas), $this->dataDraf([
+                'diinspeksi_pada' => '2026-12-20T08:00',
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'diinspeksi_pada' => WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI,
+            ]);
+
+        $this->assertDatabaseCount('hasil_inspeksi', 0);
+
+        // Waktu lampau disimpan dalam UTC.
+        $this->actingAs($petugas)
+            ->postJson($this->urlDraf($tugas), $this->dataDraf([
+                'diinspeksi_pada' => '2026-12-19T14:29',
+            ]))
+            ->assertOk()
+            ->assertJsonPath('data.diinspeksi_pada', '2026-12-19T07:29:00+00:00');
+
+        $this->assertDatabaseHas('hasil_inspeksi', [
+            'diinspeksi_pada' => '2026-12-19 07:29:00',
+            'temuan' => 'Ditemukan bekas pembakaran selebar dua meter.',
+        ]);
+
+        // Pembaruan draf dengan waktu satu menit ke depan ditolak dan draf lama utuh.
+        $this->actingAs($petugas)
+            ->postJson($this->urlDraf($tugas), $this->dataDraf([
+                'diinspeksi_pada' => '2026-12-19T14:31',
+                'temuan' => 'Tidak boleh tersimpan.',
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'diinspeksi_pada' => WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI,
+            ]);
+
+        $this->assertDatabaseCount('hasil_inspeksi', 1);
+        $this->assertDatabaseMissing('hasil_inspeksi', [
+            'temuan' => 'Tidak boleh tersimpan.',
+        ]);
+        $this->assertDatabaseHas('hasil_inspeksi', [
+            'diinspeksi_pada' => '2026-12-19 07:29:00',
+            'temuan' => 'Ditemukan bekas pembakaran selebar dua meter.',
+            'status_hasil' => HasilInspeksi::STATUS_DRAFT,
+        ]);
     }
 
     public function test_unggah_foto_berhasil_dan_total_maksimal_lima(): void

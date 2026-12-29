@@ -31,11 +31,8 @@
                 </div>
             </div>
 
-            <div class="flex shrink-0 flex-wrap items-center gap-2">
-                <a href="{{ route('inspeksi.tugas.show', $tugas) }}" class="btn-secondary whitespace-nowrap">
-                    Lihat Detail Tugas
-                </a>
-                <a href="{{ route('inspeksi.tugas.isi') }}" class="btn-secondary whitespace-nowrap">
+            <div class="flex shrink-0 items-center">
+                <a href="{{ route('inspeksi.tugas.isi') }}" class="btn-secondary w-full whitespace-nowrap sm:w-auto">
                     Kembali ke Pilihan Tugas
                 </a>
             </div>

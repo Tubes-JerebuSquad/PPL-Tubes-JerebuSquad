@@ -10,7 +10,7 @@ use App\Models\HasilInspeksi;
 use App\Models\Pengguna;
 use App\Models\TugasInspeksi;
 use App\Support\LokasiSpasial;
-use DateTimeInterface;
+use App\Support\WaktuInspeksi;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -471,19 +471,17 @@ class HasilInspeksiService
 
     private function parseWaktuInspeksi(mixed $nilai): Carbon
     {
-        if ($nilai instanceof DateTimeInterface) {
-            return Carbon::instance($nilai);
+        $waktu = WaktuInspeksi::parseUntukDisimpan($nilai);
+
+        if ($waktu === null) {
+            throw new InvalidArgumentException('Waktu inspeksi wajib diisi dengan format tanggal yang valid.');
         }
 
-        if (is_string($nilai) && trim($nilai) !== '') {
-            try {
-                return Carbon::parse($nilai);
-            } catch (Throwable) {
-                // Diteruskan sebagai galat validasi di bawah.
-            }
+        if ($waktu->greaterThan(WaktuInspeksi::sekarang())) {
+            throw new InvalidArgumentException(WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI);
         }
 
-        throw new InvalidArgumentException('Waktu inspeksi wajib diisi dengan format tanggal yang valid.');
+        return $waktu;
     }
 
     private function teksOpsional(mixed $nilai): ?string

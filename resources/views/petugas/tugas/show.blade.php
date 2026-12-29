@@ -34,6 +34,39 @@
                 <p class="mt-1 text-sm text-ink-700">{{ $tugas->deskripsi }}</p>
             </div>
         @endif
+
+        @php
+            $statusHasil = $hasilTerbaru
+                ? \App\Enums\StatusHasilInspeksi::dariNilai($hasilTerbaru->status_hasil)
+                : null;
+            $labelStatusHasil = $statusHasil?->label()
+                ?? ($hasilTerbaru
+                    ? ucwords(strtolower(str_replace('_', ' ', (string) $hasilTerbaru->status_hasil)))
+                    : 'Belum ada hasil');
+            $varianStatusHasil = match ($statusHasil) {
+                \App\Enums\StatusHasilInspeksi::DRAFT => 'warning',
+                \App\Enums\StatusHasilInspeksi::SUBMITTED => 'success',
+                default => 'neutral',
+            };
+        @endphp
+        <div class="mt-4 rounded-xl border border-line bg-rimba-50/40 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs uppercase text-ink-400">Hasil Inspeksi Terbaru</p>
+                <x-ui.badge :variant="$varianStatusHasil">{{ $labelStatusHasil }}</x-ui.badge>
+            </div>
+            @if ($hasilTerbaru)
+                <p class="mt-2 text-sm text-ink-700">
+                    Versi {{ $hasilTerbaru->nomor_versi }}
+                    · {{ \App\Support\WaktuInspeksi::label($hasilTerbaru->diinspeksi_pada) }}
+                </p>
+                <div class="mt-3">
+                    <a href="{{ route('inspeksi.tugas.show', $tugas->tugas_inspeksi_id) }}" class="btn-secondary text-xs">Lihat Hasil Inspeksi</a>
+                </div>
+            @else
+                <p class="mt-2 text-sm text-ink-500">Belum ada hasil inspeksi yang disimpan untuk tugas ini.</p>
+            @endif
+        </div>
+
         @error('tugas') <p class="mt-3 text-sm text-danger-ink">{{ $message }}</p> @enderror
 
         <div class="mt-6 flex items-center gap-3">

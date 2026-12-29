@@ -122,7 +122,7 @@
             [
                 'label' => 'Surat Tugas Inspeksi',
                 'route' => 'petugas.tugas.index',
-                'pola' => 'petugas.tugas*',
+                'pola' => ['petugas.tugas*', 'inspeksi.tugas.show', 'inspeksi.tugas.index'],
                 'ikon' => 'database',
             ],
             [

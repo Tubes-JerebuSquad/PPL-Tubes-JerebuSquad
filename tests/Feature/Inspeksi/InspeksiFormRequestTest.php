@@ -11,9 +11,11 @@ use App\Models\Pengguna;
 use App\Models\Peran;
 use App\Models\TugasInspeksi;
 use App\Services\HasilInspeksiService;
+use App\Support\WaktuInspeksi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -108,6 +110,75 @@ class InspeksiFormRequestTest extends TestCase
         ]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['diinspeksi_pada']);
+    }
+
+    public function test_waktu_inspeksi_di_masa_lalu_dan_menit_saat_ini_diterima(): void
+    {
+        $this->tetapkanWaktuSekarang();
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugasUntuk($petugas);
+
+        foreach ([
+            'kemarin' => '2026-12-18T09:15',
+            'satu menit lalu' => '2026-12-19T14:29',
+            'menit saat ini (WIB)' => '2026-12-19T14:30',
+        ] as $nama => $nilai) {
+            $this->kirimDraf($petugas, $tugas, $this->dataDraf([
+                'diinspeksi_pada' => $nilai,
+            ]))
+                ->assertOk()
+                ->assertJsonPath('data.diinspeksi_pada', $nilai);
+        }
+    }
+
+    public function test_waktu_inspeksi_satu_menit_ke_depan_dan_tanggal_besok_ditolak(): void
+    {
+        $this->tetapkanWaktuSekarang();
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugasUntuk($petugas);
+
+        foreach ([
+            'satu menit ke depan' => '2026-12-19T14:31',
+            'jam lebih lambat hari ini' => '2026-12-19T23:59',
+            'tanggal besok' => '2026-12-20T00:00',
+        ] as $nama => $nilai) {
+            $this->kirimDraf($petugas, $tugas, $this->dataDraf([
+                'diinspeksi_pada' => $nilai,
+            ]))
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors([
+                    'diinspeksi_pada' => WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI,
+                ]);
+        }
+    }
+
+    public function test_request_termanipulasi_dengan_offset_waktu_tetap_divalidasi(): void
+    {
+        $this->tetapkanWaktuSekarang();
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugasUntuk($petugas);
+
+        // 07:30 UTC = 14:30 WIB: representasi UTC dari menit saat ini tetap valid.
+        $this->kirimDraf($petugas, $tugas, $this->dataDraf([
+            'diinspeksi_pada' => '2026-12-19T07:30:00Z',
+        ]))->assertOk();
+
+        // 07:31 UTC = 14:31 WIB: satu menit setelah waktu sekarang harus ditolak.
+        $this->kirimDraf($petugas, $tugas, $this->dataDraf([
+            'diinspeksi_pada' => '2026-12-19T07:31:00Z',
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'diinspeksi_pada' => WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI,
+            ]);
+
+        $this->kirimDraf($petugas, $tugas, $this->dataDraf([
+            'diinspeksi_pada' => '2026-12-20T00:00:00+07:00',
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'diinspeksi_pada' => WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI,
+            ]);
     }
 
     public function test_interpretasi_rekomendasi_dan_lokasi_opsional(): void
@@ -322,6 +393,14 @@ class InspeksiFormRequestTest extends TestCase
             $hasil->berkasMedia()->count(),
             'Service harus menolak total foto melebihi batas sebelum ada yang tersimpan.',
         );
+    }
+
+    /**
+     * Waktu tetap: 19 Desember 2026 07:30 UTC = 14:30 WIB.
+     */
+    private function tetapkanWaktuSekarang(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 19, 7, 30, 45, 'UTC'));
     }
 
     private function kirimDraf(Pengguna $petugas, TugasInspeksi $tugas, array $data): TestResponse

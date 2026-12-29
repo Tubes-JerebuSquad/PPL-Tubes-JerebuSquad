@@ -10,8 +10,10 @@ use App\Models\Pengguna;
 use App\Models\Peran;
 use App\Models\TugasInspeksi;
 use App\Services\HasilInspeksiService;
+use App\Support\WaktuInspeksi;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -182,6 +184,41 @@ class HasilInspeksiServiceTest extends TestCase
         }
 
         $this->assertDatabaseCount('hasil_inspeksi', 0);
+    }
+
+    public function test_waktu_inspeksi_wib_disimpan_utc_dan_waktu_mendatang_ditolak(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 19, 7, 30, 45, 'UTC')); // 14:30 WIB
+
+        $tugas = TugasInspeksi::factory()->create();
+        $petugas = $tugas->petugas;
+
+        $hasil = $this->service->simpanDraf($tugas, $petugas, $this->dataDraf([
+            'diinspeksi_pada' => '2026-12-19T14:30',
+        ]));
+
+        $this->assertSame('2026-12-19 07:30:00', $hasil->getRawOriginal('diinspeksi_pada'));
+        $this->assertSame('2026-12-19T14:30', WaktuInspeksi::untukTampilan($hasil->diinspeksi_pada));
+
+        foreach (['2026-12-19T14:31', '2026-12-20T00:00'] as $waktuMendatang) {
+            try {
+                $this->service->simpanDraf($tugas, $petugas, $this->dataDraf([
+                    'diinspeksi_pada' => $waktuMendatang,
+                    'temuan' => 'Tidak boleh memperbarui draf.',
+                ]));
+
+                $this->fail('Waktu inspeksi mendatang seharusnya ditolak: '.$waktuMendatang);
+            } catch (InvalidArgumentException $exception) {
+                $this->assertSame(WaktuInspeksi::PESAN_MELEBIHI_WAKTU_INI, $exception->getMessage());
+            }
+        }
+
+        $this->assertDatabaseCount('hasil_inspeksi', 1);
+        $this->assertDatabaseHas('hasil_inspeksi', [
+            'hasil_id' => $hasil->hasil_id,
+            'temuan' => 'Ditemukan bekas pembakaran selebar dua meter.',
+            'diinspeksi_pada' => '2026-12-19 07:30:00',
+        ]);
     }
 
     public function test_draf_baru_tanpa_koordinat_memiliki_lokasi_null(): void
