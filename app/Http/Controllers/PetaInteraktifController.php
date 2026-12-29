@@ -48,6 +48,8 @@ class PetaInteraktifController extends Controller
 
         $totalKawasanAktif = Kawasan::where('is_aktif', true)->count();
 
+        $batasKawasanFeatures = $this->dataBatasKawasan();
+
         $hotspots = $this->titikPanasService->dataPetaInteraktif();
 
         $hotspotSources = SumberData::query()
@@ -79,6 +81,8 @@ class PetaInteraktifController extends Controller
             'namaLengkap' => $namaLengkap,
             'inisial' => $inisial,
             'totalKawasanAktif' => $totalKawasanAktif,
+            'hasDbBatasKawasan' => count($batasKawasanFeatures) > 0,
+            'batasKawasanFeatures' => $batasKawasanFeatures,
             'hasDbHotspots' => true,
             'hotspots' => $hotspots,
             'hotspotSources' => $hotspotSources,
@@ -86,6 +90,79 @@ class PetaInteraktifController extends Controller
             'hasStaleHotspotSource' => $hasStaleHotspotSource,
             'selectedHotspotId' => $selectedHotspotId,
         ]);
+    }
+
+    /**
+     * Ambil versi terbaru batas kawasan dari PostgreSQL/PostGIS dalam format GeoJSON Feature.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function dataBatasKawasan(): array
+    {
+        if (\Illuminate\Support\Facades\DB::getDriverName() !== 'pgsql'
+            || ! \Illuminate\Support\Facades\Schema::hasTable('batas_kawasan')) {
+            return [];
+        }
+
+        $baris = \Illuminate\Support\Facades\DB::select("
+            SELECT
+                k.kawasan_id,
+                k.nama_kawasan,
+                k.jenis_kawasan,
+                k.status_kawasan,
+                k.is_aktif,
+                k.catatan,
+                w.nama_wilayah,
+                bk.nomor_versi,
+                bk.kode_crs,
+                bk.status_validasi,
+                bk.pesan_validasi,
+                sd.nama_sumber,
+                ST_AsGeoJSON(bk.data_geometri) AS geojson,
+                ROUND((ST_Area(bk.data_geometri::geography) / 10000.0)::numeric, 2) AS luas_hektar
+            FROM batas_kawasan bk
+            INNER JOIN kawasan k ON k.kawasan_id = bk.kawasan_id
+            LEFT JOIN wilayah w ON w.wilayah_id = k.wilayah_id
+            LEFT JOIN sumber_data sd ON sd.sumber_id = bk.sumber_id
+            WHERE bk.nomor_versi = (
+                SELECT MAX(b2.nomor_versi)
+                FROM batas_kawasan b2
+                WHERE b2.kawasan_id = bk.kawasan_id
+            )
+            ORDER BY k.nama_kawasan
+        ");
+
+        $features = [];
+        foreach ($baris as $row) {
+            $geometry = is_string($row->geojson) ? json_decode($row->geojson, true) : null;
+            if (! is_array($geometry) || empty($geometry['type'])) {
+                continue;
+            }
+
+            $luas = $row->luas_hektar !== null ? (float) $row->luas_hektar : 0.0;
+            $status = $row->is_aktif ? 'Aktif' : 'Nonaktif';
+
+            $features[] = [
+                'type' => 'Feature',
+                'properties' => [
+                    'id' => 'kw-db-' . $row->kawasan_id,
+                    'kawasan_id' => (int) $row->kawasan_id,
+                    'layer' => 'batas',
+                    'nama' => (string) $row->nama_kawasan,
+                    'wilayah' => (string) ($row->nama_wilayah ?? 'Wilayah Utama'),
+                    'luas' => number_format($luas, 2, ',', '.') . ' ha',
+                    'sumber' => (string) ($row->nama_sumber ?? 'Digitasi internal'),
+                    'provenance' => trim(($row->jenis_kawasan ?? 'Kawasan') . ' · ' . ($row->kode_crs ?? 'EPSG:4326')),
+                    'status' => $status,
+                    'nomor_versi' => 'v' . $row->nomor_versi,
+                    'status_validasi' => (string) ($row->status_validasi ?? 'Valid'),
+                    'catatan_teknis' => (string) ($row->pesan_validasi ?: ($row->catatan ?: 'Batas kawasan tersimpan dari modul digitasi/impor GeoJSON.')),
+                ],
+                'geometry' => $geometry,
+            ];
+        }
+
+        return $features;
     }
 
     /**
