@@ -68,6 +68,12 @@ class KegiatanKonservasi extends Model
         return $this->hasMany(Partisipasi::class, 'kegiatan_id', 'kegiatan_id');
     }
 
+    public function hasilKegiatan(): HasMany
+    {
+        return $this->hasMany(HasilKegiatan::class, 'kegiatan_id', 'kegiatan_id')
+        ->orderByDesc('nomor_versi');
+    }
+
     public function scopeTerbuka(Builder $query): void
     {
         $query->where('status_kegiatan', StatusKegiatan::DITERBITKAN->value)

@@ -1,8 +1,9 @@
 <?php
 
-use App\Http\Controllers\Pengawas\VerifikasiLaporanController;
 use App\Http\Controllers\Pengawas\AnalisisWilayahController;
 use App\Http\Controllers\Pengawas\KegiatanController;
+use App\Http\Controllers\Pengawas\RealisasiController;
+use App\Http\Controllers\Pengawas\VerifikasiLaporanController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'pengawas'])->prefix('pengawas')->name('pengawas.')->group(function (): void {
@@ -15,6 +16,12 @@ Route::middleware(['auth', 'pengawas'])->prefix('pengawas')->name('pengawas.')->
 
     Route::patch('kegiatan/{kegiatan}/batalkan', [KegiatanController::class, 'batalkan'])
         ->name('kegiatan.batalkan');
+
+    Route::post('kegiatan/{kegiatan}/realisasi', [RealisasiController::class, 'store'])
+        ->name('kegiatan.realisasi.store');
+
+    Route::patch('kegiatan/{kegiatan}/selesai', [RealisasiController::class, 'selesai'])
+        ->name('kegiatan.selesai');
 
     Route::get('verifikasi-laporan', [VerifikasiLaporanController::class, 'index'])
         ->name('verifikasi-laporan.index');

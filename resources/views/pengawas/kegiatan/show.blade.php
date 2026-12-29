@@ -72,4 +72,5 @@
             </div>
         </dl>
     </x-ui.card>
+@include('pengawas.kegiatan._realisasi')
 @endsection
