@@ -82,8 +82,8 @@
             ],
             [
                 'label' => 'Verifikasi Laporan',
-                'route' => null,
-                'pola' => null,
+                'route' => 'pengawas.verifikasi-laporan.index',
+                'pola' => 'pengawas.verifikasi-laporan.*',
                 'ikon' => 'database',
             ],
             [
