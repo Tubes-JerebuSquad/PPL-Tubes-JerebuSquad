@@ -323,6 +323,8 @@
             roleLabel: @json($roleLabel),
             userName: @json($namaLengkap),
             csrfToken: @json(csrf_token()),
+            hasDbBatasKawasan: @json($hasDbBatasKawasan ?? false),
+            batasKawasanFeatures: @json($batasKawasanFeatures ?? []),
             hasDbHotspots: @json($hasDbHotspots ?? false),
             hotspots: @json($hotspots ?? []),
             selectedHotspotId: @json($selectedHotspotId ?? null),
