@@ -67,6 +67,61 @@
         </dl>
     </x-ui.card>
 
+    @php
+        $directMedia = method_exists($laporan, 'berkasMedia') ? ($laporan->berkasMedia ?? collect()) : collect();
+        $revisiMedia = ($laporan->revisi ?? collect())
+            ->flatMap(fn ($rev) => $rev->berkasMedia ?? collect());
+        $mediaList = $directMedia->concat($revisiMedia)->unique('berkas_media_id');
+    @endphp
+
+    <x-ui.card class="mt-4 p-5">
+        <h2 class="text-base font-semibold">Bukti Foto &amp; Video</h2>
+
+        @if ($mediaList->isEmpty())
+            <p class="mt-2 text-sm text-ink-500">Tidak ada foto atau video terlampir pada laporan ini.</p>
+        @else
+            <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                @foreach ($mediaList as $item)
+                    @php
+                        $key = (string) ($item->kunci_penyimpanan ?? '');
+                        $url = $key !== ''
+                            ? (str_starts_with($key, ['http://', 'https://'])
+                                ? $key
+                                : \Illuminate\Support\Facades\Storage::url($key))
+                            : null;
+                        $isVideo = method_exists($item, 'isVideo')
+                            ? $item->isVideo()
+                            : str_starts_with((string) $item->tipe_mime, 'video/');
+                        $isFoto = method_exists($item, 'isFoto')
+                            ? $item->isFoto()
+                            : str_starts_with((string) $item->tipe_mime, 'image/');
+                    @endphp
+
+                    <div class="rounded border p-3">
+                        <p class="mb-2 text-sm font-medium">{{ $item->nama_file_asli ?? 'Lampiran' }}</p>
+
+                        @if ($url && $isVideo)
+                            <video controls preload="metadata" class="max-h-80 w-full rounded">
+                                <source src="{{ $url }}" type="{{ $item->tipe_mime ?: 'video/mp4' }}">
+                                Browser Anda tidak mendukung pemutar video.
+                            </video>
+                        @elseif ($url && $isFoto)
+                            <a href="{{ $url }}" target="_blank" rel="noopener">
+                                <img src="{{ $url }}" alt="{{ $item->nama_file_asli ?? 'Bukti laporan' }}" class="max-h-80 w-full rounded object-cover">
+                            </a>
+                        @elseif ($url)
+                            <a href="{{ $url }}" target="_blank" rel="noopener" class="text-sm underline">
+                                Lihat / Unduh Berkas
+                            </a>
+                        @else
+                            <p class="text-sm text-ink-500">Berkas tidak tersedia.</p>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </x-ui.card>
+
     @if ($laporan->status_laporan === \App\Enums\StatusLaporan::MENUNGGU_VERIFIKASI->value)
         <x-ui.card class="mt-4 p-5">
             <h2 class="text-base font-semibold">Keputusan Verifikasi & Triase</h2>

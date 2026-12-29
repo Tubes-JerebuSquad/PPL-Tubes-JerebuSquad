@@ -40,6 +40,10 @@ class VerifikasiLaporanController extends Controller
     {
         $laporan->load(['wilayah', 'kawasan', 'pelapor', 'revisi.berkasMedia', 'peristiwa', 'tugasInspeksi']);
 
+        if (method_exists($laporan, 'berkasMedia')) {
+            $laporan->loadMissing('berkasMedia');
+        }
+
         return view('pengawas.verifikasi-laporan.show', [
             'laporan' => $laporan,
         ]);
