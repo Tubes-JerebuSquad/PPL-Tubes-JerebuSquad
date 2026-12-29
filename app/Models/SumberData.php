@@ -171,6 +171,21 @@ class SumberData extends Model
     }
 
     /**
+     * Status kebaruan efektif saat dibaca: otomatis menjadi STALE jika
+     * waktu sejak terakhir_diambil_pada telah melewati interval penyegaran.
+     */
+    public function statusKebaruanEfektif(): StatusKebaruan
+    {
+        $status = $this->statusKebaruanEnum();
+
+        if ($status === StatusKebaruan::STALE || $this->perluKonfirmasiKebaruan()) {
+            return StatusKebaruan::STALE;
+        }
+
+        return $status;
+    }
+
+    /**
      * Periksa apakah selisih waktu sejak terakhir_diambil_pada telah melewati interval penyegaran.
      */
     public function perluKonfirmasiKebaruan(): bool
