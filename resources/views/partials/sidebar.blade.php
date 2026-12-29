@@ -82,8 +82,8 @@
             ],
             [
                 'label' => 'Verifikasi Laporan',
-                'route' => null,
-                'pola' => null,
+                'route' => 'pengawas.verifikasi-laporan.index',
+                'pola' => 'pengawas.verifikasi-laporan.*',
                 'ikon' => 'database',
             ],
             [
@@ -122,7 +122,7 @@
             [
                 'label' => 'Surat Tugas Inspeksi',
                 'route' => 'petugas.tugas.index',
-                'pola' => 'petugas.tugas*',
+                'pola' => ['petugas.tugas*', 'inspeksi.tugas.show', 'inspeksi.tugas.index'],
                 'ikon' => 'database',
             ],
             [

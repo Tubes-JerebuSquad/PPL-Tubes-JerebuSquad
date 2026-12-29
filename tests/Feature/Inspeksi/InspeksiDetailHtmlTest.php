@@ -51,18 +51,29 @@ class InspeksiDetailHtmlTest extends TestCase
         $respons->assertOk();
         $respons->assertViewIs('inspeksi.tugas.show');
         $respons->assertViewHas('riwayat');
-        $respons->assertSee('Tugas Inspeksi #'.$tugas->tugas_inspeksi_id);
+        $respons->assertSee('Detail Hasil Inspeksi');
+        $respons->assertSee('Nomor tugas');
+        $respons->assertSee('#'.$tugas->tugas_inspeksi_id);
+        $respons->assertSee('Kode laporan');
         $respons->assertSee('LAP-DETAIL-001');
-        $respons->assertSee($petugas->nama_lengkap);
+        $respons->assertSee('Status tugas');
         $respons->assertSee('Dalam Proses');
-        $respons->assertSee('Prioritas TINGGI');
-        $respons->assertSee('Periksa batas kawasan sisi utara.');
+        $respons->assertDontSee('Prioritas TINGGI');
+        $respons->assertDontSee('Periksa batas kawasan sisi utara.');
+        $respons->assertDontSee('Informasi Penugasan');
+        $respons->assertDontSee('Laporan Terkait');
+        $respons->assertDontSee('Keterangan Halaman');
+        $respons->assertSee($petugas->nama_lengkap);
+        $respons->assertSee('Hasil Inspeksi Terbaru');
         $respons->assertSee('Ditemukan bekas tebangan di petak uji.');
         $respons->assertSee('Terkonfirmasi');
         $respons->assertSee('Aktivitas penebangan baru.');
         $respons->assertSee('Lakukan patroli tambahan.');
         $respons->assertSee('Versi 1');
         $respons->assertSee('Sudah Dikirim');
+        $respons->assertDontSee('Hasil sementara (draf)');
+        $respons->assertDontSee('Lanjutkan Draf');
+        $respons->assertDontSee('href="'.route('inspeksi.tugas.form', $tugas).'"', false);
         $respons->assertSee('1 foto');
         $respons->assertSee(number_format((float) $koordinat['latitude'], 6));
         $respons->assertSee(number_format((float) $koordinat['longitude'], 6));
@@ -75,6 +86,8 @@ class InspeksiDetailHtmlTest extends TestCase
         $respons->assertSee('object-contain', false);
         $respons->assertSee('dialog.showModal()', false);
         $respons->assertDontSee('target="_blank"', false);
+        $respons->assertSee('Detail Surat Tugas');
+        $respons->assertSee(route('petugas.tugas.show', $tugas->tugas_inspeksi_id), false);
         $respons->assertSee('Kembali ke Daftar Tugas');
     }
 
@@ -108,7 +121,38 @@ class InspeksiDetailHtmlTest extends TestCase
             ->get('/inspeksi/tugas/'.$tugasDraf->tugas_inspeksi_id);
 
         $responsDraf->assertSee('Temuan pada draf yang tetap hanya bisa dibaca di halaman detail.');
+        $responsDraf->assertSee('Hasil sementara (draf)');
         $responsDraf->assertSee('Draf');
+        $responsDraf->assertDontSee('Sudah Dikirim');
+    }
+
+    public function test_petugas_ditugaskan_melihat_tombol_lanjutkan_draf_pada_draf(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugas($petugas, $this->laporan('LAP-LANJUT-DRAF'));
+        $this->hasil($tugas, 1, HasilInspeksi::STATUS_DRAFT, [
+            'temuan' => 'Temuan draf yang dapat dilanjutkan.',
+        ]);
+
+        $respons = $this->actingAs($petugas)
+            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+
+        $respons->assertOk();
+        $respons->assertSee('Hasil sementara (draf)');
+        $respons->assertSee('Hasil ini masih berupa draf dan belum dikirim.');
+        $respons->assertSee('Lanjutkan Draf');
+        $respons->assertSee('href="'.route('inspeksi.tugas.form', $tugas).'"', false);
+        $respons->assertSee('btn-secondary', false);
+        $respons->assertSee('border-rimba-600', false);
+        $respons->assertSee('sm:flex-row', false);
+        $respons->assertSee('sm:justify-between', false);
+        $respons->assertSee('sm:w-auto', false);
+        $respons->assertSee('Detail Surat Tugas');
+        $respons->assertSee('Kembali ke Daftar Tugas');
+
+        $html = (string) $respons->getContent();
+        $this->assertSame(1, substr_count($html, 'Lanjutkan Draf'));
+        $this->assertSame(1, substr_count($html, 'href="'.route('inspeksi.tugas.form', $tugas).'"'));
     }
 
     public function test_lampiran_non_foto_tetap_dibuka_di_tab_baru(): void
@@ -169,9 +213,56 @@ class InspeksiDetailHtmlTest extends TestCase
             ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
 
         $respons->assertOk();
+        $respons->assertSee('Detail Hasil Inspeksi');
+        $respons->assertSee('Hasil Inspeksi Terbaru');
         $respons->assertSee('Belum ada hasil inspeksi');
         $respons->assertSee('Belum ada riwayat hasil inspeksi');
         $respons->assertDontSee('Foto bukti inspeksi');
+        $respons->assertDontSee('Informasi Penugasan');
+        $respons->assertDontSee('Laporan Terkait');
+        $respons->assertDontSee('Keterangan Halaman');
+        $respons->assertDontSee('Hasil sementara (draf)');
+        $respons->assertDontSee('Sudah Dikirim');
+        $respons->assertDontSee('Lanjutkan Draf');
+        $respons->assertDontSee('href="'.route('inspeksi.tugas.form', $tugas).'"', false);
+    }
+
+    public function test_tombol_kembali_detail_hasil_mengikuti_peran(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+        $tugas = $this->tugas($petugas, $this->laporan('LAP-KEMBALI-PERAN'));
+        $this->hasil($tugas, 1, HasilInspeksi::STATUS_SUBMITTED);
+
+        $responsPetugas = $this->actingAs($petugas)
+            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+
+        $responsPetugas->assertOk();
+        $htmlPetugas = (string) $responsPetugas->getContent();
+        $responsPetugas->assertSee('Kembali ke Daftar Tugas');
+        $this->assertStringContainsString(
+            'href="'.route('petugas.tugas.index').'"',
+            $htmlPetugas,
+        );
+        $this->assertStringNotContainsString(
+            'href="'.route('inspeksi.tugas.index').'"',
+            $htmlPetugas,
+        );
+
+        $pengawas = $this->pengguna('Pengawas');
+        $responsPengawas = $this->actingAs($pengawas)
+            ->get('/inspeksi/tugas/'.$tugas->tugas_inspeksi_id);
+
+        $responsPengawas->assertOk();
+        $htmlPengawas = (string) $responsPengawas->getContent();
+        $responsPengawas->assertSee('Kembali ke Daftar Tugas');
+        $this->assertStringContainsString(
+            'href="'.route('inspeksi.tugas.index').'"',
+            $htmlPengawas,
+        );
+        $this->assertStringNotContainsString(
+            'href="'.route('petugas.tugas.index').'"',
+            $htmlPengawas,
+        );
     }
 
     public function test_pengawas_aktif_dapat_melihat_detail_tugas(): void
@@ -188,13 +279,20 @@ class InspeksiDetailHtmlTest extends TestCase
         $respons->assertOk();
         $respons->assertSee('LAP-PENGAWAS-DETAIL');
         $respons->assertSee('Versi 1');
+        $respons->assertSee('Hasil sementara (draf)');
+        $respons->assertDontSee('Sudah Dikirim');
+        $respons->assertDontSee('Lanjutkan Draf');
+        $respons->assertDontSee('href="'.route('inspeksi.tugas.form', $tugas).'"', false);
         $respons->assertDontSee('Belum ada riwayat hasil inspeksi');
+        $respons->assertDontSee('Detail Surat Tugas');
+        $respons->assertDontSee(route('petugas.tugas.show', $tugas->tugas_inspeksi_id), false);
     }
 
     public function test_pengguna_tidak_berwenang_ditolak(): void
     {
         $petugas = $this->pengguna('Petugas Lapangan');
         $tugas = $this->tugas($petugas, $this->laporan('LAP-TOLAK-DETAIL'));
+        $this->hasil($tugas, 1, HasilInspeksi::STATUS_DRAFT);
         $url = '/inspeksi/tugas/'.$tugas->tugas_inspeksi_id;
 
         $this->actingAs($this->pengguna('Petugas Lapangan'))->get($url)->assertForbidden();

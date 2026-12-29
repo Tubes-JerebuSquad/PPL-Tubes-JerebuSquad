@@ -17,6 +17,25 @@ class InspeksiPilihPengisianTest extends TestCase
 
     private ?Pengguna $pelapor = null;
 
+    public function test_tombol_daftar_surat_tugas_mengarah_ke_daftar_pbi11(): void
+    {
+        $petugas = $this->pengguna('Petugas Lapangan');
+
+        $respons = $this->actingAs($petugas)->get(route('inspeksi.tugas.isi'));
+
+        $respons->assertOk();
+        $html = (string) $respons->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/<a href="'.preg_quote(route('petugas.tugas.index'), '/').'" class="btn-secondary whitespace-nowrap">\s*Daftar Surat Tugas\s*<\/a>/',
+            $html,
+        );
+        $this->assertStringNotContainsString(
+            'href="'.route('inspeksi.tugas.index').'"',
+            $html,
+        );
+    }
+
     public function test_petugas_tanpa_tugas_melihat_pesan_kosong(): void
     {
         $petugas = $this->pengguna('Petugas Lapangan');

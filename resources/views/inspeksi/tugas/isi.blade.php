@@ -20,7 +20,7 @@
                     <span class="h-1.5 w-1.5 rounded-full bg-rimba-600" aria-hidden="true"></span>
                     {{ $daftar->total() }} tugas
                 </span>
-                <a href="{{ route('inspeksi.tugas.index') }}" class="btn-secondary whitespace-nowrap">
+                <a href="{{ route('petugas.tugas.index') }}" class="btn-secondary whitespace-nowrap">
                     Daftar Surat Tugas
                 </a>
             </div>
