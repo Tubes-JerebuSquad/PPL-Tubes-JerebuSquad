@@ -88,7 +88,7 @@ class PetaInteraktifController extends Controller
             ->first();
 
         $hasStaleHotspotSource = $hotspotSources->contains(
-            fn (SumberData $sumber): bool => $sumber->statusKebaruanEnum() === StatusKebaruan::STALE,
+            fn (SumberData $sumber): bool => $sumber->statusKebaruanEfektif() === StatusKebaruan::STALE,
         );
 
         $selectedHotspot = $request->query('hotspot');
@@ -531,8 +531,8 @@ class PetaInteraktifController extends Controller
             ->map(fn (SumberData $sumber): array => [
                 'sumber_id' => $sumber->sumber_id,
                 'nama_sumber' => $sumber->nama_sumber,
-                'status_kebaruan' => $sumber->statusKebaruanEnum()->value,
-                'status_kebaruan_label' => $sumber->statusKebaruanEnum()->label(),
+                'status_kebaruan' => $sumber->statusKebaruanEfektif()->value,
+                'status_kebaruan_label' => $sumber->statusKebaruanEfektif()->label(),
                 'terakhir_diambil_pada' => $sumber->terakhir_diambil_pada?->toIso8601String(),
                 'titik_panas_count' => (int) $sumber->titik_panas_count,
             ]);

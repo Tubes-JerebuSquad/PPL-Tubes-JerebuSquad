@@ -249,7 +249,7 @@ class TitikPanasService
             }
 
             $sumber = $titik->sumber;
-            $statusKebaruan = $sumber?->statusKebaruanEnum() ?? StatusKebaruan::UNKNOWN;
+            $statusKebaruan = $sumber?->statusKebaruanEfektif() ?? StatusKebaruan::UNKNOWN;
             $atribut = is_array($titik->atribut_titik_panas) ? $titik->atribut_titik_panas : [];
 
             $kode = filled($titik->id_rekaman_eksternal)

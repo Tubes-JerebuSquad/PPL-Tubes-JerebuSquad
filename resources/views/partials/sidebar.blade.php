@@ -3,7 +3,34 @@
     $user = auth()->user();
     $role = strtolower(trim($user?->peran?->nama_peran ?? ''));
 
-    if ($role === 'admin') {
+    if (! $user) {
+        $menu = [
+            [
+                'label' => 'Peta Interaktif',
+                'route' => 'peta.index',
+                'pola' => 'peta.*',
+                'ikon' => 'map',
+            ],
+            [
+                'label' => 'Direktori Kawasan',
+                'route' => 'publik.kawasan.index',
+                'pola' => 'publik.kawasan.*',
+                'ikon' => 'database',
+            ],
+            [
+                'label' => 'Kegiatan Konservasi',
+                'route' => 'publik.kegiatan.index',
+                'pola' => 'publik.kegiatan.*',
+                'ikon' => 'users',
+            ],
+            [
+                'label' => 'Materi Edukasi',
+                'route' => 'edukasi.index',
+                'pola' => 'edukasi.*',
+                'ikon' => 'book',
+            ],
+        ];
+    } elseif ($role === 'admin') {
         $menu = [
             [
                 'label' => 'Dashboard',
@@ -238,6 +265,20 @@
 </nav>
 
 <div class="mt-6 border-t border-white/10 pt-4">
+    @guest
+        <div class="mb-3 space-y-1.5 px-1">
+            @if (\Illuminate\Support\Facades\Route::has('login'))
+                <a href="{{ route('login') }}" class="flex w-full items-center justify-center rounded-lg bg-white px-3 py-2 text-xs font-semibold text-rimba-900 transition hover:bg-rimba-100">
+                    Masuk Akun
+                </a>
+            @endif
+            @if (\Illuminate\Support\Facades\Route::has('register'))
+                <a href="{{ route('register') }}" class="flex w-full items-center justify-center rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white/90 transition hover:bg-white/10">
+                    Daftar Masyarakat
+                </a>
+            @endif
+        </div>
+    @endguest
     <p class="px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">Prototype pelengkap</p>
     <p class="mt-1 px-3 text-[11px] text-white/50">Data sintetis · Mode demo</p>
 </div>
