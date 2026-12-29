@@ -54,13 +54,31 @@
             <p class="text-xs sm:text-sm text-ink-500 mt-1">Jelajahi batas kawasan, hotspot indikatif, laporan yang diizinkan, dan kegiatan konservasi.</p>
         </div>
 
-        <div class="flex items-center gap-2 self-start sm:self-center">
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            @guest
+                <a href="{{ route('publik.lapor') }}" title="Memerlukan login sebagai Masyarakat" class="btn-secondary text-xs sm:text-[13px] px-3.5 py-2.5 rounded-xl">
+                    Laporkan Kerusakan (Perlu Login)
+                </a>
+            @endguest
             <button type="button" onclick="RW_GIS.openAdvancedModal('filter')" class="btn-primary text-xs sm:text-[13px] px-4 py-2.5 rounded-xl shadow-sm transition">
                 <span>Aksi lanjutan</span>
                 <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 ml-1"></i>
             </button>
         </div>
     </div>
+
+    @guest
+        <div class="rounded-xl border border-amber-ink/20 bg-amber-soft px-4 py-3 text-xs text-amber-ink flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" role="note">
+            <p class="leading-relaxed">
+                <strong class="font-semibold">Mode Tamu (Baca-Saja):</strong>
+                RimbaWatch adalah prototipe akademik (bukan aplikasi resmi instansi pemerintah). Titik panas merupakan <em>indikasi awal</em>, batas kawasan adalah referensi spasial, dan laporan ditampilkan sesuai status verifikasi.
+            </p>
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <a href="{{ route('publik.kawasan.index') }}" class="rounded-lg border border-amber-ink/30 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-amber-ink hover:bg-white">Direktori Kawasan</a>
+                <a href="{{ route('edukasi.index') }}" class="rounded-lg border border-amber-ink/30 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-amber-ink hover:bg-white">Materi Edukasi</a>
+            </div>
+        </div>
+    @endguest
 
     <!-- Status Strip + Quick Regional Filter Pills -->
     <div class="bg-rimba-100/70 border border-rimba-200 rounded-xl px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 text-xs text-rimba-900">
@@ -190,7 +208,7 @@
                                 <ul class="space-y-1">
                                     @foreach ($hotspotSources as $sumberHotspot)
                                         @php
-                                            $statusSumber = $sumberHotspot->statusKebaruanEnum();
+                                            $statusSumber = $sumberHotspot->statusKebaruanEfektif();
                                             $kelasSumberBadge = match ($statusSumber) {
                                                 \App\Enums\StatusKebaruan::FRESH => 'bg-rimba-100 text-rimba-700',
                                                 \App\Enums\StatusKebaruan::STALE => 'bg-amber-soft text-amber-ink',
