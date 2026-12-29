@@ -34,7 +34,7 @@ class DaftarController extends Controller
         $request->session()->regenerate();
 
         return redirect()
-            ->route('masyarakat.dashboard')
+            ->intended(route('masyarakat.dashboard'))
             ->with('status', 'Pendaftaran berhasil. Selamat datang di RimbaWatch.');
     }
 }

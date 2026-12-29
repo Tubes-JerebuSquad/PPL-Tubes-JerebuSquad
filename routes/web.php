@@ -25,9 +25,11 @@ Route::middleware('guest')->group(function () {
 });
 
 // Peta Interaktif Multi-Layer (PBI-04 / FR-04 & PBI-06) - Terbuka untuk seluruh peran & publik
-Route::get('/peta', [PetaInteraktifController::class, 'index'])->name('peta.index');
-Route::get('/peta-interaktif', [PetaInteraktifController::class, 'index'])->name('peta.interaktif');
-Route::get('/peta/titik-panas', [PetaInteraktifController::class, 'titikPanas'])->name('peta.titik-panas');
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/peta', [PetaInteraktifController::class, 'index'])->name('peta.index');
+    Route::get('/peta-interaktif', [PetaInteraktifController::class, 'index'])->name('peta.interaktif');
+    Route::get('/peta/titik-panas', [PetaInteraktifController::class, 'titikPanas'])->name('peta.titik-panas');
+});
 
 // Rute yang membutuhkan autentikasi
 Route::middleware('auth')->group(function () use ($dashboard) {
@@ -67,4 +69,5 @@ require __DIR__.'/partisipasi.php';
 require __DIR__.'/digitasi_batas_kawasan.php';
 require __DIR__.'/edukasi.php';
 require __DIR__.'/inspeksi.php';
+require __DIR__.'/publik.php';
 require __DIR__.'/penugasan.php';
