@@ -68,12 +68,6 @@
                 'pola' => 'admin.pengguna.*',
                 'ikon' => 'users',
             ],
-            [
-                'label' => 'Pengaturan',
-                'route' => null,
-                'pola' => null,
-                'ikon' => 'gear',
-            ],
         ];
     } elseif ($role === 'pengawas') {
         $menu = [
@@ -151,12 +145,6 @@
                 'route' => 'inspeksi.tugas.isi',
                 'pola' => ['inspeksi.tugas.isi', 'inspeksi.tugas.form'],
                 'ikon' => 'map',
-            ],
-            [
-                'label' => 'Riwayat Inspeksi',
-                'route' => null,
-                'pola' => null,
-                'ikon' => 'users',
             ],
         ];
     } else {
