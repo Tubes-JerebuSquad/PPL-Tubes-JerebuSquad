@@ -120,12 +120,6 @@
                 'ikon' => 'users',
             ],
             [
-                'label' => 'Pantauan Titik Panas',
-                'route' => null,
-                'pola' => null,
-                'ikon' => 'map',
-            ],
-            [
                 'label' => 'Materi Edukasi',
                 'route' => 'pengawas.edukasi.index',
                 'pola' => 'pengawas.edukasi.*',
