@@ -152,12 +152,6 @@
                 'pola' => ['inspeksi.tugas.isi', 'inspeksi.tugas.form'],
                 'ikon' => 'map',
             ],
-            [
-                'label' => 'Riwayat Inspeksi',
-                'route' => null,
-                'pola' => null,
-                'ikon' => 'users',
-            ],
         ];
     } else {
         $menu = [
