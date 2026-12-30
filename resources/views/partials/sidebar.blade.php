@@ -68,12 +68,6 @@
                 'pola' => 'admin.pengguna.*',
                 'ikon' => 'users',
             ],
-            [
-                'label' => 'Pengaturan',
-                'route' => null,
-                'pola' => null,
-                'ikon' => 'gear',
-            ],
         ];
     } elseif ($role === 'pengawas') {
         $menu = [
